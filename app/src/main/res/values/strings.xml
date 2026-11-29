@@ -69,7 +69,6 @@
 
     <!-- 커플 채팅 -->
     <string name="chat_title">우리의 채팅</string>
-    <string name="chat_subtitle_format">%1$s님과 대화 중</string>
     <string name="chat_back">뒤로가기</string>
     <string name="chat_hint">메시지를 입력하세요</string>
     <string name="chat_send">전송</string>
@@ -80,4 +79,13 @@
     <string name="chat_send_failed">메시지를 보내지 못했어요. 다시 시도해 주세요.</string>
     <string name="chat_load_failed">채팅을 불러오지 못했어요.</string>
     <string name="chat_no_galaxy">연결된 은하계가 없어요.</string>
+    <string name="chat_failed">전송 실패</string>
+    <string name="chat_failed_title">메시지를 보내지 못했어요</string>
+    <string name="chat_failed_retry">다시 보내기</string>
+    <string name="chat_failed_delete">삭제</string>
+    <string name="chat_offline">인터넷에 연결되어 있지 않아요. 연결 후 다시 보내 주세요.</string>
+    <string name="chat_unread_desc">상대가 아직 읽지 않음</string>
+    <string name="chat_photo">사진 보내기</string>
+    <string name="chat_photo_desc">사진 메시지</string>
+    <string name="chat_photo_close">닫기</string>
 </resources>

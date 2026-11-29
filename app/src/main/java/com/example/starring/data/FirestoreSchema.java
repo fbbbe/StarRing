@@ -59,6 +59,13 @@ public final class FirestoreSchema {
     public static final String MESSAGE_TEXT = "text";
     /** serverTimestamp — 보낸 직후 로컬 스냅샷에서는 null */
     public static final String MESSAGE_CREATED_AT = "createdAt";
+    /** 사진 메시지 (Cloudinary secure_url). text와 둘 중 하나는 필수 */
+    public static final String MESSAGE_IMAGE_URL = "imageUrl";
+
+    // galaxies/{galaxyId}/chatReads/{uid} — 채팅 읽음 기록 (문서 id = 읽은 사람 uid)
+    public static final String CHAT_READS = "chatReads";
+    /** serverTimestamp — 이 시각 이전 메시지는 읽음 */
+    public static final String CHAT_READ_LAST_READ_AT = "lastReadAt";
 
     /** galaxies.status 값 */
     public static final class GalaxyStatus {

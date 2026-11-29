@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 채팅: 전송 버튼 (보라→분홍 원, 비활성은 흐리게, 눌림은 진하게) -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false">
+        <shape android:shape="oval">
+            <solid android:color="#33A898FF" />
+        </shape>
+    </item>
+    <item android:state_pressed="true">
+        <shape android:shape="oval">
+            <gradient android:angle="315" android:endColor="#FFD77FD0" android:startColor="#FF5440C8" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="oval">
+            <gradient android:angle="315" android:endColor="#FFE59BE0" android:startColor="#FF7B66F0" />
+        </shape>
+    </item>
+</selector>

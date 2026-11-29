@@ -1220,37 +1220,77 @@ service cloud.firestore {
 
     match /galaxies/{galaxyId}/messages/{messageId} {
 
+      // text: 1~500자 (없으면 통과 — 사진 메시지)
+      function validChatText(data) {
+        return !('text' in data)
+        || (data.text is string
+        && data.text.size() >= 1
+        && data.text.size() <= 500);
+      }
+
+      // imageUrl: 우리 Cloudinary 업로드 주소만 (공백 없는 ASCII), 500자 이하 (없으면 통과 — 글 메시지)
+      function validChatImageUrl(data) {
+        return !('imageUrl' in data)
+        || (data.imageUrl is string
+        && data.imageUrl.size() <= 500
+        && data.imageUrl.matches(
+          '^https://res[.]cloudinary[.]com/ldwhbckg/image/upload/[!-~]+$'
+        ));
+      }
+
       // 은하계 멤버만 읽기 (연동 해제된 은하계는 읽기 불가)
       allow get, list: if isActiveGalaxyMember(galaxyId);
 
-      // 본인 이름(senderUid)으로만 전송, text 1~500자, 시각은 서버 시각
+      // 본인 이름(senderUid)으로만 전송, text 또는 imageUrl 중 하나는 필수, 시각은 서버 시각
       allow create: if isActiveGalaxyMember(galaxyId)
 
       && request.resource.data.keys().hasOnly([
         'senderUid',
         'text',
+        'imageUrl',
         'createdAt'
       ])
 
       && request.resource.data.keys().hasAll([
         'senderUid',
-        'text',
         'createdAt'
       ])
+
+      && ('text' in request.resource.data
+      || 'imageUrl' in request.resource.data)
 
       && request.resource.data.senderUid
       == request.auth.uid
 
-      && request.resource.data.text is string
+      && validChatText(request.resource.data)
 
-      && request.resource.data.text.size() >= 1
-
-      && request.resource.data.text.size() <= 500
+      && validChatImageUrl(request.resource.data)
 
       && request.resource.data.createdAt == request.time;
 
       // 보낸 메시지는 수정·삭제 불가
       allow update, delete: if false;
+
+    }
+
+
+    // ==================================
+    // 8-4. 채팅 읽음 기록
+    // ==================================
+
+    match /galaxies/{galaxyId}/chatReads/{uid} {
+
+      // 은하계 멤버끼리 서로의 읽음 시각을 볼 수 있음 ("1" 표시용)
+      allow get, list: if isActiveGalaxyMember(galaxyId);
+
+      // 본인 문서만, lastReadAt(서버 시각)만
+      allow create, update: if isActiveGalaxyMember(galaxyId)
+      && uid == request.auth.uid
+      && request.resource.data.keys().hasOnly(['lastReadAt'])
+      && request.resource.data.keys().hasAll(['lastReadAt'])
+      && request.resource.data.lastReadAt == request.time;
+
+      allow delete: if false;
 
     }
 
