@@ -1,7 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="@color/court_surface" />
-    <corners android:radius="12dp" />
-    <stroke android:width="1dp" android:color="@color/court_stroke" />
-</shape>
+<!-- 입력칸: 유리 + 포커스되면 보라 테두리가 밝아짐 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <solid android:color="#26FFFFFF" />
+            <stroke android:width="1.5dp" android:color="#FFA898FF" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#14FFFFFF" />
+            <stroke android:width="1dp" android:color="#4DA898FF" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+</selector>

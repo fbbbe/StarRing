@@ -51,25 +51,33 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:paddingStart="20dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="20dp"
+                android:paddingBottom="20dp">
 
                 <!-- 진행 중 -->
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/court_my_section_ongoing"
+                    android:letterSpacing="0.04"
                     android:textColor="@color/court_purple_light"
-                    android:textSize="14sp"
+                    android:textSize="13sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/textEmptyOngoing"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:background="@drawable/court_card_bg"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/court_empty_card_bg"
+                    android:drawablePadding="8dp"
                     android:gravity="center"
-                    android:padding="20dp"
+                    android:paddingStart="20dp"
+                    android:paddingTop="24dp"
+                    android:paddingEnd="20dp"
+                    android:paddingBottom="24dp"
                     android:text="@string/court_my_empty_ongoing"
                     android:textColor="@color/court_text_sub"
                     android:textSize="14sp"
@@ -78,26 +86,33 @@
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/listOngoing"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content" />
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:layoutAnimation="@anim/court_list_enter" />
 
                 <!-- 지난 블랙홀 -->
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="24dp"
+                    android:layout_marginTop="28dp"
                     android:text="@string/court_my_section_past"
+                    android:letterSpacing="0.04"
                     android:textColor="@color/court_purple_light"
-                    android:textSize="14sp"
+                    android:textSize="13sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/textEmptyPast"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:background="@drawable/court_card_bg"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/court_empty_card_bg"
+                    android:drawablePadding="8dp"
                     android:gravity="center"
-                    android:padding="20dp"
+                    android:paddingStart="20dp"
+                    android:paddingTop="24dp"
+                    android:paddingEnd="20dp"
+                    android:paddingBottom="24dp"
                     android:text="@string/court_my_empty_past"
                     android:textColor="@color/court_text_sub"
                     android:textSize="14sp"
@@ -106,7 +121,9 @@
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/listPast"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content" />
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:layoutAnimation="@anim/court_list_enter" />
             </LinearLayout>
         </ScrollView>
     </LinearLayout>

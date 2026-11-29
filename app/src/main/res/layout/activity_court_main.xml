@@ -38,7 +38,7 @@
                 android:layout_weight="1"
                 android:text="@string/court_title"
                 android:textColor="@color/court_text"
-                android:textSize="20sp"
+                android:textSize="22sp"
                 android:textStyle="bold" />
 
             <!-- 내 블랙홀 (지난 블랙홀 목록으로 이동) -->
@@ -49,7 +49,6 @@
                 android:background="@drawable/court_pill_bg"
                 android:clickable="true"
                 android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
                 android:paddingStart="14dp"
                 android:paddingTop="7dp"
                 android:paddingEnd="14dp"
@@ -65,10 +64,10 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:paddingStart="16dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="16dp"
-            android:paddingBottom="8dp">
+            android:paddingStart="20dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="10dp">
 
             <TextView
                 android:id="@+id/tabLatest"
@@ -111,19 +110,50 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp"
-                android:paddingBottom="8dp" />
+                android:layoutAnimation="@anim/court_list_enter"
+                android:paddingStart="20dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="20dp"
+                android:paddingBottom="12dp" />
 
-            <TextView
-                android:id="@+id/textEmpty"
-                android:layout_width="wrap_content"
+            <!-- 빈 상태: 아이콘 + 안내 (textEmpty와 함께 보이고 숨김) -->
+            <LinearLayout
+                android:id="@+id/emptyState"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
-                android:text="@string/court_empty"
-                android:textColor="@color/court_text_sub"
-                android:textSize="15sp"
-                android:visibility="gone" />
+                android:layout_marginStart="32dp"
+                android:layout_marginEnd="32dp"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <ImageView
+                    android:layout_width="88dp"
+                    android:layout_height="88dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_court_empty" />
+
+                <TextView
+                    android:id="@+id/textEmpty"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:text="@string/court_empty"
+                    android:textColor="@color/court_text"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center"
+                    android:lineSpacingExtra="4dp"
+                    android:text="@string/court_empty_hint"
+                    android:textColor="@color/court_text_sub"
+                    android:textSize="14sp" />
+            </LinearLayout>
         </FrameLayout>
 
         <!-- 블랙홀 생성 버튼 -->
@@ -131,11 +161,15 @@
             android:id="@+id/btnCreate"
             android:layout_width="match_parent"
             android:layout_height="56dp"
-            android:layout_margin="16dp"
+            android:layout_marginStart="20dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginEnd="20dp"
+            android:layout_marginBottom="20dp"
             android:background="@drawable/court_button_primary"
             android:clickable="true"
+            android:elevation="6dp"
             android:focusable="true"
-            android:foreground="?attr/selectableItemBackground"
+            android:foreground="@drawable/court_ripple_button"
             android:gravity="center"
             android:text="@string/court_create_blackhole"
             android:textColor="@color/court_text"

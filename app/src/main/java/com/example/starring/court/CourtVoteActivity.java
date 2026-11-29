@@ -62,6 +62,12 @@ public class CourtVoteActivity extends AppCompatActivity {
     private TextView toggleA;
     private TextView toggleB;
     private TextView textRemaining;
+    // [sh] UI 개선: 상태 배지, 결과 애니메이션, 화면 진입 페이드인
+    private TextView textStatus;
+    private android.view.ViewGroup voteContent;
+    private int shownPercentA = -1;
+    private boolean entered = false;
+    private static final int RESULT_PERCENT_SP = 28;
     private TextView textPercentA;
     private TextView textPercentB;
     private TextView textMyVote;
@@ -91,6 +97,8 @@ public class CourtVoteActivity extends AppCompatActivity {
                         currentPost,
                         remainingNormalColor
                 );
+
+                CourtUi.bindStatus(textStatus, currentPost); // [sh]
 
                 if (currentPost.isExpired() != lastExpired) {
                     render();
@@ -128,6 +136,8 @@ public class CourtVoteActivity extends AppCompatActivity {
         textPositionA = findViewById(R.id.textPositionA);
         textPositionB = findViewById(R.id.textPositionB);
         textRemaining = findViewById(R.id.textRemaining);
+        textStatus = findViewById(R.id.textStatus); // [sh]
+        voteContent = findViewById(R.id.voteContent); // [sh]
 
         textPercentA = findViewById(R.id.textPercentA);
         textPercentB = findViewById(R.id.textPercentB);
@@ -427,6 +437,8 @@ public class CourtVoteActivity extends AppCompatActivity {
                 remainingNormalColor
         );
 
+        CourtUi.bindStatus(textStatus, post); // [sh]
+
         boolean voted =
                 savedVote != CourtPost.VOTE_NONE;
 
@@ -464,15 +476,13 @@ public class CourtVoteActivity extends AppCompatActivity {
 
         if (showResult) {
 
-            barResult.setProgress(post.percentA());
-
-            textPercentA.setText(
-                    "A " + post.percentA() + "%"
-            );
-
-            textPercentB.setText(
-                    "B " + post.percentB() + "%"
-            );
+            // [sh] 결과 막대가 채워지며 퍼센트가 함께 올라감 (값이 바뀔 때만)
+            int percentA = post.percentA();
+            if (percentA != shownPercentA) {
+                CourtUi.animateResult(barResult, textPercentA, textPercentB,
+                        Math.max(0, shownPercentA), percentA, RESULT_PERCENT_SP);
+                shownPercentA = percentA;
+            }
 
             if (voted) {
 
@@ -493,6 +503,12 @@ public class CourtVoteActivity extends AppCompatActivity {
                                 + "투표 결과를 확인해 보세요"
                 );
             }
+        }
+
+        // [sh] 처음 내용이 채워질 때 한 번만 카드들이 차례로 나타남
+        if (!entered) {
+            entered = true;
+            CourtUi.enter(voteContent);
         }
     }
 
@@ -642,8 +658,9 @@ public class CourtVoteActivity extends AppCompatActivity {
 
             shade.setColor(0x99000000);
 
+            // [sh] 새 카드 모양(둥근 20dp)에 맞춤
             shade.setCornerRadius(
-                    16f * getResources()
+                    20f * getResources()
                             .getDisplayMetrics().density
             );
 

@@ -1,6 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="@color/court_purple_light" />
-    <corners android:radius="28dp" />
-</shape>
+<!-- 보조 버튼: 외곽선 스타일 (누르면 살짝 채워짐) -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <shape android:shape="rectangle">
+            <solid android:color="#33A898FF" />
+            <stroke android:width="1.5dp" android:color="#FFC9BEFF" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#0DFFFFFF" />
+            <stroke android:width="1.5dp" android:color="#FFA898FF" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+</selector>
