@@ -2,9 +2,14 @@
 package com.example.starring;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.RenderEffect;
 import android.graphics.Shader;
+import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.media.MediaPlayer;
+import android.media.SoundPool;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -58,6 +63,26 @@ public class GalaxyActivity extends Activity {
     private ImageView btnSun;
 
     private boolean menuOpen = false;
+
+    // ====================================
+    // 효과음 (메뉴 열기/닫기, 행성 선택)
+    // ====================================
+
+    private static final boolean SOUND_ENABLED = true;       // false 로 바꾸면 모든 효과음이 꺼짐
+    private static final float SFX_OPEN_VOLUME = 0.25f;      // 메뉴 열기
+    private static final float SFX_CLOSE_VOLUME = 0.45f;     // 메뉴 닫기
+    private static final float SFX_SELECT_VOLUME = 0.10f;   //행성 선택
+
+    private SoundPool soundPool;
+
+    // ===== 배경음악(BGM) 설정 =====
+    private static final boolean BGM_ENABLED = true;
+    private static final float BGM_VOLUME = 0.70f;       // 평소 볼륨 (0~1)
+    private static final float BGM_VOLUME_MENU = 0.35f;  // 메뉴 열렸을 때(효과음이 묻히지 않게)
+    private MediaPlayer bgmPlayer;
+    private int sfxOpenId;
+    private int sfxCloseId;
+    private int sfxSelectId;
 
     private static final String[] MENU_NAMES = {
             "수성", "금성", "지구", "화성",
@@ -468,6 +493,8 @@ public class GalaxyActivity extends Activity {
                 sunLp.bottomMargin + sunLp.height / 2
         );
 
+        initSounds();
+
         // 8개 항목 (실제 태양계 순서: 안쪽 궤도 = 수성)
         List<SolarOrbitMenuView.Item> items = new ArrayList<>();
         for (int i = 0; i < MENU_NAMES.length; i++) {
@@ -485,9 +512,66 @@ public class GalaxyActivity extends Activity {
     // 태양계 메뉴 열기 / 닫기
     // ====================================
 
+    // ====================================
+    // 효과음
+    // ====================================
+
+    private void initSounds() {
+
+        if (!SOUND_ENABLED || soundPool != null) {
+            return;
+        }
+
+        AudioAttributes attrs = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_GAME)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
+
+        soundPool = new SoundPool.Builder()
+                .setMaxStreams(3)
+                .setAudioAttributes(attrs)
+                .build();
+
+        sfxOpenId = soundPool.load(this, R.raw.sun_open, 1);
+        sfxCloseId = soundPool.load(this, R.raw.sun_close, 1);
+        sfxSelectId = soundPool.load(this, R.raw.planet_select, 1);
+    }
+
+    // 무음·진동 모드에서는 재생하지 않음
+    private void playSfx(int soundId, float volume) {
+
+        if (!SOUND_ENABLED || soundPool == null || soundId == 0) {
+            return;
+        }
+
+        AudioManager am =
+                (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+
+        if (am != null
+                && am.getRingerMode() != AudioManager.RINGER_MODE_NORMAL) {
+            return;
+        }
+
+        soundPool.play(soundId, volume, volume, 1, 0, 1f);
+    }
+
     private void setMenuOpen(boolean open) {
+        setMenuOpen(open, true);
+    }
+
+    private void setMenuOpen(boolean open, boolean withSound) {
+
+        // 상태가 실제로 바뀔 때만 소리 재생
+        if (withSound && open != menuOpen) {
+            if (open) {
+                playSfx(sfxOpenId, SFX_OPEN_VOLUME);
+            } else {
+                playSfx(sfxCloseId, SFX_CLOSE_VOLUME);
+            }
+        }
 
         menuOpen = open;
+        updateBgmVolume();
 
         solarDimOverlay.setVisibility(
                 open ? View.VISIBLE : View.GONE
@@ -548,7 +632,9 @@ public class GalaxyActivity extends Activity {
             return;
         }
 
-        setMenuOpen(false);
+        // 행성을 고르면 닫힘 소리 대신 선택음 한 번만
+        setMenuOpen(false, false);
+        playSfx(sfxSelectId, SFX_SELECT_VOLUME);
 
         switch (index) {
 
@@ -838,6 +924,8 @@ public class GalaxyActivity extends Activity {
         handler.post(dateChecker);
 
         startPlanetsListener();
+
+        startBgm();
     }
 
     @Override
@@ -851,6 +939,8 @@ public class GalaxyActivity extends Activity {
         super.onPause();
 
         stopPlanetsListener();
+
+        pauseBgm();
     }
 
     // 뒤로가기 시 메뉴가 열려 있으면 닫기
@@ -1085,6 +1175,62 @@ public class GalaxyActivity extends Activity {
         super.onStart();
 
         startConnectionWatcher();
+    }
+
+    @Override
+    protected void onDestroy() {
+
+        if (soundPool != null) {
+            soundPool.release();
+            soundPool = null;
+        }
+
+        releaseBgm();
+
+        super.onDestroy();
+    }
+
+    // ===== BGM =====
+    private void startBgm() {
+        if (!BGM_ENABLED) return;
+        AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        if (am != null && am.getRingerMode() != AudioManager.RINGER_MODE_NORMAL) return;
+        try {
+            if (bgmPlayer == null) {
+                bgmPlayer = MediaPlayer.create(this, R.raw.bgm_galaxy);
+                if (bgmPlayer == null) return;
+                bgmPlayer.setLooping(true);
+            }
+            updateBgmVolume();
+            if (!bgmPlayer.isPlaying()) bgmPlayer.start();
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void pauseBgm() {
+        try {
+            if (bgmPlayer != null && bgmPlayer.isPlaying()) bgmPlayer.pause();
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void releaseBgm() {
+        if (bgmPlayer != null) {
+            try {
+                bgmPlayer.release();
+            } catch (Exception ignored) {
+            }
+            bgmPlayer = null;
+        }
+    }
+
+    private void updateBgmVolume() {
+        if (bgmPlayer == null) return;
+        float v = menuOpen ? BGM_VOLUME_MENU : BGM_VOLUME;
+        try {
+            bgmPlayer.setVolume(v, v);
+        } catch (Exception ignored) {
+        }
     }
 
     @Override
