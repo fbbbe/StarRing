@@ -99,6 +99,16 @@ public class SolarOrbitMenuView extends FrameLayout {
     private static final int RING_COLOR_OUTER = 0xFFC4DCFF; // 먼 고리 색 (차가운 빛)
     private static final int RING_END_ALPHA = 0x2A;         // 고리 양 끝이 흐려지는 정도 (0 = 완전히 사라짐, 255 = 안 흐려짐)
 
+    // ---- 고리 여러 색 (분홍·보라·파랑·노랑이 고리를 따라 자연스럽게 이어짐) ----
+    private static final boolean RING_MULTICOLOR = true;   // false 면 예전처럼 노랑→파랑 한 가지 흐름
+    private static final int[] RING_PALETTE = {            // 고리를 따라 순서대로 흐르는 색 (노랑 → 보라 → 파랑) (끝에서 처음으로 이어짐)
+            0xFFFFE2A0,  // 노랑
+            0xFFB48CFF,  // 보라
+            0xFF7DB8FF   // 파랑
+    };
+    private static final float RING_COLOR_SHIFT = 0.17f;   // 바깥 고리일수록 색 흐름이 밀리는 정도 (고리마다 다른 색이 되게)
+    private static final float RING_COLOR_PASTEL = 0.12f;  // 흰빛을 섞어 부드럽게 (0 = 진한 색, 1 = 흰색)
+
     // ---- 고리 발광(글로우): 바깥으로 갈수록 넓고 흐린 선 ----
     private static final boolean GLOW_ENABLED = true;
     private static final float[][] GLOW_LAYERS = {         // {두께(dp), 진하기(0~255)}
@@ -110,7 +120,7 @@ public class SolarOrbitMenuView extends FrameLayout {
     private static final float GLOW_OUTER_FADE = 0.40f;    // 바깥 고리일수록 빛이 약해지는 정도 (0 = 균일)
 
     // ---- 태양 빛무리 / 소행성대 / 별 ----
-    private static final boolean SUN_GLOW_ENABLED = true;
+    private static final boolean SUN_GLOW_ENABLED = false;
     private static final float SUN_GLOW_STRENGTH = 1.0f;   // 태양 빛무리 세기 (0~1)
     private static final float SUN_GLOW_RADIUS_FACTOR = 2.0f;  // 바깥 옅은 빛의 범위 (태양 반지름의 몇 배까지). 작을수록 좁음
     private static final float SUN_CORE_RADIUS_FACTOR = 1.45f; // 태양 바로 둘레 진한 빛의 범위
@@ -120,8 +130,52 @@ public class SolarOrbitMenuView extends FrameLayout {
     private static final boolean STARS_ENABLED = true;
     private static final int STAR_COUNT = 30;              // 작은 별 개수
     private static final int SPARKLE_COUNT = 6;            // 십자로 반짝이는 큰 별 개수
-    private static final boolean PLANET_HALO_ENABLED = false; // 행성 둘레 발광(대기빛): 현재 꺼짐
-    private static final float PLANET_HALO_ALPHA = 0.9f;   // 켰을 때 행성 둘레 빛 세기 (0~1)
+    private static final boolean PLANET_HALO_ENABLED = false;  // 행성 둘레 발광: 행성 "뒤"에 깔려서 행성 그림은 선명하게 유지됨
+    private static final float PLANET_HALO_ALPHA = 1.0f;   // 발광 세기 (0~1)
+    private static final float PLANET_HALO_RADIUS_FACTOR = 1.18f; // 발광 범위 (행성 반지름의 몇 배까지). 작을수록 좁고 덜 뿌옇다
+    private static final int PLANET_HALO_STEPS = 14;           // 발광 곡선을 나누는 구간 수 (많을수록 부드러움)
+    private static final float PLANET_HALO_FALLOFF = 2.0f;     // 바깥으로 사라지는 곡선 (클수록 빨리 사라지고 부드러움)
+    private static final int PLANET_HALO_PEAK_ALPHA = 0x28;      // 행성 가장자리 바로 바깥의 빛 진하기 (0~255)
+    // 행성별 발광 색 (수성~해왕성): 행성 색과 어울리게
+    private static final int[] PLANET_GLOW_COLORS = {
+            0xC9B8E8,  // 수성: 연보라 회색
+            0xFFC864,  // 금성: 황금
+            0x6FB8FF,  // 지구: 푸른빛
+            0xFF6E50,  // 화성: 붉은빛
+            0xFFB474,  // 목성: 주황 베이지
+            0xFFD98C,  // 토성: 연노랑
+            0x7FE6F2,  // 천왕성: 청록
+            0x5F82FF   // 해왕성: 파랑
+    };
+
+    // ---- 행성 / 태양 주변 반짝이 ----
+    private static final boolean PLANET_SPARKLE_ENABLED = false;
+    private static final int PLANET_SPARKS = 2;            // 행성 하나당 반짝이 개수 (앞 2개는 십자 별, 나머지는 빛 점)
+    private static final int PLANET_SPARK_CROSS = 1;
+    private static final float PLANET_SPARK_NEAR = 1.2f;  // 행성 중심에서 반짝이까지 거리 (행성 반지름 배수): 가까운 쪽
+    private static final float PLANET_SPARK_FAR = 1.6f;   // 먼 쪽
+    private static final boolean SUN_SPARKLE_ENABLED = false;
+    private static final int SUN_SPARKS = 6;              // 태양 주변 반짝이 개수
+    private static final int SUN_SPARK_CROSS = 2;          // 그중 십자 별 개수
+    private static final float SUN_SPARK_R_MIN_DP = 82f;   // 태양 중심에서 반짝이까지 최소 거리 (열렸을 때 태양 크기에 맞춰 조절)
+    private static final float SUN_SPARK_R_MAX_DP = 150f;   // 최대 거리
+    private static final int MAX_PLANET_SPARK_ITEMS = 12;
+
+    // ---- 고리 위 반짝이 (사진처럼 고리를 따라 박힌 작은 빛 점 + 십자 별) ----
+    private static final boolean RING_SPARKLE_ENABLED = true;
+    private static final int RING_DOTS = 16;               // 고리 하나당 작은 빛 점 개수
+    private static final int RING_STARS = 2;               // 고리 하나당 십자 별 개수
+    private static final float DOT_SIZE_DP = 2.2f;         // 빛 점 크기(기준)
+    private static final float STAR_LEN_DP = 7f;           // 십자 별 가지 길이(기준)
+    private static final float SPARKLE_STRENGTH = 1.0f;    // 전체 진하기 (0~1)
+    private static final boolean SPARKLE_TWINKLE = true;   // true: 천천히 깜빡임 / false: 고정
+    private static final long SPARKLE_PERIOD_MS = 2800;    // 깜빡임 한 바퀴 시간
+    private static final int SPARKLE_COLOR = 0xFFFFF1CC;   // 반짝이 색 (따뜻한 흰빛)
+    private static final int MAX_SPARKLE_RINGS = 12;       // 반짝이를 미리 만들어 둘 최대 고리 수
+
+    // ---- 행성 오버레이: 같은 그림을 한 번 더 OVERLAY 로 얹어 색을 진하고 선명하게 ----
+    private static final boolean PLANET_OVERLAY_ENABLED = true;
+    private static final float PLANET_OVERLAY_ALPHA = 0.65f; // 세기 (0~1). 클수록 진하고 대비가 강함
 
     // ---- 배치 상수 ----
     // 안쪽 궤도부터(수성~해왕성) 행성이 놓일 각도. 오른쪽 수평선이 0°, 바로 위가 90°, 왼쪽 수평선이 180°.
@@ -137,8 +191,8 @@ public class SolarOrbitMenuView extends FrameLayout {
             90f    // 해왕성: 가장 위
     };
     private static final float EDGE_MARGIN_DP = 8f;        // 화면 좌우 가장자리 여백
-    private static final float SUN_RADIUS_DP = 52f;        // 열렸을 때 태양 반지름(84dp × 1.25 / 2)
-    private static final float FIRST_ORBIT_DP = 110f;      // 가장 안쪽 궤도 반지름
+    private static final float SUN_RADIUS_DP = 60f;        // 열렸을 때 태양 몸통 반지름 (겹침 계산용)
+    private static final float FIRST_ORBIT_DP = 128f;      // 가장 안쪽 궤도 반지름 (클수록 수성이 태양에서 멀어짐)
     private static final float MAX_ORBIT_STEP_DP = 70f;    // 궤도 간격(최대)
     private static final float MIN_ORBIT_STEP_DP = 36f;    // 궤도 간격(최소)
     private static final float TOP_RESERVE_DP = 90f;       // 상단(상태바·은하계 이름) 비워둘 높이
@@ -200,6 +254,27 @@ public class SolarOrbitMenuView extends FrameLayout {
     private final int[] starAlpha = new int[STAR_COUNT];
     private final RectF arcRect = new RectF();
 
+    // 고리 반짝이 (미리 정해 둔 무작위 값, 항상 같은 모양)
+    private final Paint sparklePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final float[][] dotT = new float[MAX_SPARKLE_RINGS][RING_DOTS];      // 고리 위 위치 0~1 (왼쪽 끝~오른쪽 끝)
+    private final float[][] dotSize = new float[MAX_SPARKLE_RINGS][RING_DOTS];
+    private final float[][] dotAlpha = new float[MAX_SPARKLE_RINGS][RING_DOTS];
+    private final float[][] dotPhase = new float[MAX_SPARKLE_RINGS][RING_DOTS];
+    private final float[][] starT = new float[MAX_SPARKLE_RINGS][RING_STARS];
+    private final float[][] starScale = new float[MAX_SPARKLE_RINGS][RING_STARS];
+    private final float[][] starPhase = new float[MAX_SPARKLE_RINGS][RING_STARS];
+    private final float[][] pAng = new float[MAX_PLANET_SPARK_ITEMS][PLANET_SPARKS];
+    private final float[][] pDist = new float[MAX_PLANET_SPARK_ITEMS][PLANET_SPARKS];
+    private final float[][] pSize = new float[MAX_PLANET_SPARK_ITEMS][PLANET_SPARKS];
+    private final float[][] pPhase = new float[MAX_PLANET_SPARK_ITEMS][PLANET_SPARKS];
+    private final float[] sAng = new float[SUN_SPARKS];
+    private final float[] sDist = new float[SUN_SPARKS];
+    private final float[] sSize = new float[SUN_SPARKS];
+    private final float[] sPhase = new float[SUN_SPARKS];
+    private final int[] sColor = new int[SUN_SPARKS];
+    private float sparklePhase = 0f;
+    private ValueAnimator sparkleAnimator;
+
     private float progress = 0f;   // 0 = 닫힘, 1 = 완전히 열림 (고리·행성 공통)
     private float wavePhase = 0f;
     private ValueAnimator progressAnimator;
@@ -232,6 +307,7 @@ public class SolarOrbitMenuView extends FrameLayout {
         glowPaint.setStyle(Paint.Style.STROKE);
 
         haloPaint.setStyle(Paint.Style.FILL);
+        haloPaint.setDither(true);
         beltPaint.setStyle(Paint.Style.FILL);
         starPaint.setStyle(Paint.Style.FILL);
         starPaint.setStrokeCap(Paint.Cap.ROUND);
@@ -248,6 +324,46 @@ public class SolarOrbitMenuView extends FrameLayout {
             beltAlpha[k] = 70 + rnd.nextInt(170);
             beltColor[k] = beltColors[rnd.nextInt(beltColors.length)];
         }
+        // 고리 반짝이: 고리마다 골고루 퍼지도록 구간을 나눠서 무작위 배치
+        Random sr = new Random(11);
+        float twoPi = (float) (Math.PI * 2);
+        for (int ring = 0; ring < MAX_SPARKLE_RINGS; ring++) {
+            for (int k = 0; k < RING_DOTS; k++) {
+                dotT[ring][k] = (k + 0.15f + sr.nextFloat() * 0.7f) / RING_DOTS;
+                dotSize[ring][k] = 0.6f + sr.nextFloat() * 0.9f;
+                dotAlpha[ring][k] = 0.45f + sr.nextFloat() * 0.55f;
+                dotPhase[ring][k] = sr.nextFloat() * twoPi;
+            }
+            for (int k = 0; k < RING_STARS; k++) {
+                starT[ring][k] = (k + 0.2f + sr.nextFloat() * 0.6f) / RING_STARS;
+                starScale[ring][k] = 0.7f + sr.nextFloat() * 0.6f;
+                starPhase[ring][k] = sr.nextFloat() * twoPi;
+            }
+        }
+        // 행성 주변 반짝이: 아래쪽(이름 글자가 있는 쪽)은 피해서 위·옆에만 흩뿌림
+        Random pr = new Random(23);
+        for (int it = 0; it < MAX_PLANET_SPARK_ITEMS; it++) {
+            for (int k = 0; k < PLANET_SPARKS; k++) {
+                pAng[it][k] = (float) Math.toRadians(-205.0 + (k + pr.nextFloat() * 0.8f) * 235.0 / PLANET_SPARKS);
+                pDist[it][k] = PLANET_SPARK_NEAR + pr.nextFloat() * (PLANET_SPARK_FAR - PLANET_SPARK_NEAR);
+                pSize[it][k] = 0.7f + pr.nextFloat() * 0.7f;
+                pPhase[it][k] = pr.nextFloat() * twoPi;
+            }
+        }
+        // 태양 주변 반짝이: 위쪽 반원 중심으로 약간 옆까지
+        Random sunR = new Random(31);
+        int[] sunColors = {0xFFFFE9A8, 0xFFFFC8E8, 0xFFFFFFFF, 0xFFBFDFFF};
+        for (int k = 0; k < SUN_SPARKS; k++) {
+            sAng[k] = (float) Math.toRadians(-195.0 + (k + sunR.nextFloat() * 0.8f) * 210.0 / SUN_SPARKS);
+            sDist[k] = sunR.nextFloat();
+            sSize[k] = 0.7f + sunR.nextFloat() * 0.9f;
+            sPhase[k] = sunR.nextFloat() * twoPi;
+            sColor[k] = sunColors[sunR.nextInt(sunColors.length)];
+        }
+
+        sparklePaint.setStyle(Paint.Style.FILL);
+        sparklePaint.setStrokeCap(Paint.Cap.ROUND);
+
         for (int k = 0; k < STAR_COUNT; k++) {
             starX[k] = rnd.nextFloat();
             starY[k] = rnd.nextFloat() * 0.92f;
@@ -584,6 +700,22 @@ public class SolarOrbitMenuView extends FrameLayout {
         ringShaders = new Shader[n];
         for (int i = 0; i < n; i++) {
             float t = n > 1 ? (float) i / (n - 1) : 0f;
+            if (RING_MULTICOLOR) {
+                // 고리(위쪽 반원)를 12구간으로 나눠 색을 칠한다. 양 끝은 흐려지고 위쪽이 가장 진함
+                int steps = 12;
+                int[] cols = new int[steps + 2];
+                float[] pos = new float[steps + 2];
+                cols[0] = multiRingColor(0f, i, RING_END_ALPHA);
+                pos[0] = 0f;
+                for (int k = 0; k <= steps; k++) {
+                    float u = (float) k / steps;                       // 0 = 왼쪽 끝, 1 = 오른쪽 끝
+                    float alpha = 1f - Math.abs(u - 0.5f) * 2f * (1f - RING_END_ALPHA / 255f);
+                    cols[k + 1] = multiRingColor(u, i, Math.round(255 * alpha));
+                    pos[k + 1] = 0.5f + 0.5f * u;
+                }
+                ringShaders[i] = new SweepGradient(sunCx, sunCy, cols, pos);
+                continue;
+            }
             int base = lerpColor(RING_COLOR_INNER, RING_COLOR_OUTER, t);
             int top = withAlpha(base, 0xFF);
             int end = withAlpha(base, RING_END_ALPHA);
@@ -608,11 +740,25 @@ public class SolarOrbitMenuView extends FrameLayout {
         planetHaloShaders = new Shader[n];
         planetHaloRadius = new float[n];
         for (int i = 0; i < n; i++) {
-            float r = iconSizePx(i, sizeMultiplier) / 2f * 1.55f;
+            float iconHalf = iconSizePx(i, sizeMultiplier) / 2f;
+            float r = iconHalf * PLANET_HALO_RADIUS_FACTOR;
             planetHaloRadius[i] = r;
-            planetHaloShaders[i] = new RadialGradient(0f, 0f, r,
-                    new int[]{0x38CFE3FF, 0x3ACFE3FF, 0x00CFE3FF},
-                    new float[]{0f, 0.62f, 1f}, Shader.TileMode.CLAMP);
+            int rgb = PLANET_GLOW_COLORS[i % PLANET_GLOW_COLORS.length] & 0x00FFFFFF;
+            float edge = 1f / PLANET_HALO_RADIUS_FACTOR;       // 행성 가장자리 위치 (0~1)
+            // 행성 안쪽은 구멍 없이 같은 밝기로 채우고(도넛 방지), 가장자리 바깥은 부드러운 곡선으로 서서히 사라짐
+            // (구간을 잘게 나눠서 띠/끊김이 보이지 않게)
+            int steps = PLANET_HALO_STEPS;
+            int[] hc = new int[steps + 2];
+            float[] hp = new float[steps + 2];
+            hc[0] = (PLANET_HALO_PEAK_ALPHA << 24) | rgb;
+            hp[0] = 0f;
+            for (int k = 0; k <= steps; k++) {
+                float u = (float) k / steps;                          // 0 = 행성 가장자리, 1 = 발광 끝
+                float fall = (float) Math.pow(1.0 - u, PLANET_HALO_FALLOFF);
+                hc[k + 1] = (Math.round(PLANET_HALO_PEAK_ALPHA * fall) << 24) | rgb;
+                hp[k + 1] = edge + (1f - edge) * u;
+            }
+            planetHaloShaders[i] = new RadialGradient(0f, 0f, r, hc, hp, Shader.TileMode.CLAMP);
         }
     }
 
@@ -687,6 +833,11 @@ public class SolarOrbitMenuView extends FrameLayout {
         glowPaint.setShader(null);
         arcPaint.setShader(null);
 
+        // 4-2) 고리 위 반짝이
+        if (RING_SPARKLE_ENABLED) {
+            drawRingSparkles(canvas, w, h, n, fadeIn);
+        }
+
         // 5) 행성 둘레의 은은한 빛 (행성 그림은 이 위에 자식 뷰로 그려짐)
         if (PLANET_HALO_ENABLED && planetHaloShaders.length == n) {
             float s = itemScale();
@@ -696,17 +847,181 @@ public class SolarOrbitMenuView extends FrameLayout {
                 float f = ringFactor(i);
                 float x = sunCx + (itemCx[i] - sunCx) * f;
                 float y = sunCy + (itemCy[i] - sunCy) * f;
+                float lockFade = (i < locked.length && locked[i]) ? LOCKED_ALPHA : 1f;
 
                 canvas.save();
                 canvas.translate(x, y);
                 canvas.scale(s, s);
                 haloPaint.setShader(planetHaloShaders[i]);
-                haloPaint.setAlpha(Math.round(255 * a));
+                haloPaint.setAlpha(Math.round(255 * Math.min(1f, a * lockFade)));
                 canvas.drawCircle(0f, 0f, planetHaloRadius[i], haloPaint);
                 canvas.restore();
             }
             haloPaint.setShader(null);
         }
+
+        // 6) 행성 주변 반짝이 / 태양 주변 반짝이
+        if (PLANET_SPARKLE_ENABLED) {
+            drawPlanetSparkles(canvas, n, fadeIn);
+        }
+        if (SUN_SPARKLE_ENABLED) {
+            drawSunSparkles(canvas, fadeIn);
+        }
+    }
+
+    /** 행성 주변 반짝이 (행성 색에 흰빛을 섞음). 행성과 함께 고리를 타고 퍼져 나간다. */
+    private void drawPlanetSparkles(Canvas canvas, int n, float fadeIn) {
+        float s = itemScale();
+        for (int i = 0; i < n && i < MAX_PLANET_SPARK_ITEMS; i++) {
+            float f = ringFactor(i);
+            float cx = sunCx + (itemCx[i] - sunCx) * f;
+            float cy = sunCy + (itemCy[i] - sunCy) * f;
+            float iconHalf = iconSizePx(i, sizeMultiplier) / 2f * s;
+            float lockFade = (i < locked.length && locked[i]) ? LOCKED_ALPHA : 1f;
+            int rgb = PLANET_GLOW_COLORS[i % PLANET_GLOW_COLORS.length];
+            int color = lerpColor(0xFF000000 | rgb, 0xFFFFFFFF, 0.55f) | 0xFF000000;
+
+            for (int k = 0; k < PLANET_SPARKS; k++) {
+                float d = iconHalf * pDist[i][k];
+                float x = cx + d * (float) Math.cos(pAng[i][k]);
+                float y = cy + d * (float) Math.sin(pAng[i][k]);
+                float a = twinkle(pPhase[i][k]) * itemAlpha() * lockFade * SPARKLE_STRENGTH;
+                if (k < PLANET_SPARK_CROSS) {
+                    drawCrossSpark(canvas, x, y, dp(5f * pSize[i][k] + 2f), color, a);
+                } else {
+                    drawDotSpark(canvas, x, y, dp(DOT_SIZE_DP * pSize[i][k]), color, a);
+                }
+            }
+        }
+        sparklePaint.setStyle(Paint.Style.FILL);
+    }
+
+    /** 태양 주변 반짝이 */
+    private void drawSunSparkles(Canvas canvas, float fadeIn) {
+        float rMin = dp(SUN_SPARK_R_MIN_DP);
+        float rMax = dp(SUN_SPARK_R_MAX_DP);
+        for (int k = 0; k < SUN_SPARKS; k++) {
+            float d = (rMin + (rMax - rMin) * sDist[k]) * (0.6f + 0.4f * progress);
+            float x = sunCx + d * (float) Math.cos(sAng[k]);
+            float y = sunCy + d * (float) Math.sin(sAng[k]);
+            float a = twinkle(sPhase[k]) * fadeIn * SPARKLE_STRENGTH;
+            if (k < SUN_SPARK_CROSS) {
+                drawCrossSpark(canvas, x, y, dp(6f * sSize[k] + 3f), sColor[k], a);
+            } else {
+                drawDotSpark(canvas, x, y, dp(DOT_SIZE_DP * sSize[k]), sColor[k], a);
+            }
+        }
+        sparklePaint.setStyle(Paint.Style.FILL);
+    }
+
+    private void drawDotSpark(Canvas canvas, float x, float y, float size, int color, float a) {
+        a = Math.max(0f, Math.min(1f, a));
+        sparklePaint.setStyle(Paint.Style.FILL);
+        sparklePaint.setColor(color);
+        sparklePaint.setAlpha(Math.round(255 * a * 0.22f));
+        canvas.drawCircle(x, y, size * 1.6f, sparklePaint);
+        sparklePaint.setAlpha(Math.round(255 * a));
+        canvas.drawCircle(x, y, size * 0.5f, sparklePaint);
+    }
+
+    private void drawCrossSpark(Canvas canvas, float x, float y, float len, int color, float a) {
+        a = Math.max(0f, Math.min(1f, a));
+        sparklePaint.setColor(color);
+        sparklePaint.setStyle(Paint.Style.FILL);
+        sparklePaint.setAlpha(Math.round(255 * a * 0.25f));
+        canvas.drawCircle(x, y, len * 0.45f, sparklePaint);
+
+        sparklePaint.setStyle(Paint.Style.STROKE);
+        sparklePaint.setStrokeWidth(dp(1.1f));
+        sparklePaint.setAlpha(Math.round(255 * a * 0.9f));
+        canvas.drawLine(x - len, y, x + len, y, sparklePaint);
+        canvas.drawLine(x, y - len, x, y + len, sparklePaint);
+        float d = len * 0.45f;
+        sparklePaint.setStrokeWidth(dp(0.7f));
+        sparklePaint.setAlpha(Math.round(255 * a * 0.45f));
+        canvas.drawLine(x - d, y - d, x + d, y + d, sparklePaint);
+        canvas.drawLine(x - d, y + d, x + d, y - d, sparklePaint);
+
+        sparklePaint.setStyle(Paint.Style.FILL);
+        sparklePaint.setAlpha(Math.round(255 * a));
+        canvas.drawCircle(x, y, dp(1.3f), sparklePaint);
+    }
+
+    /** 고리를 따라 박힌 작은 빛 점과 십자 별. 고리 양 끝은 고리처럼 흐려지고 천천히 깜빡인다. */
+    private void drawRingSparkles(Canvas canvas, int w, int h, int n, float fadeIn) {
+        float endA = RING_END_ALPHA / 255f;
+
+        for (int i = 0; i < n && i < MAX_SPARKLE_RINGS; i++) {
+            float rr = orbitRadius[i] * ringFactor(i);
+
+            // 작은 빛 점
+            for (int k = 0; k < RING_DOTS; k++) {
+                float t = dotT[i][k];
+                double ang = Math.PI * (1.0 + t);
+                float x = sunCx + rr * (float) Math.cos(ang);
+                float y = sunCy + rr * (float) Math.sin(ang);
+                if (x < -10f || x > w + 10f || y < -10f || y > h + 10f) continue;
+
+                float profile = 1f - Math.abs(t - 0.5f) * 2f * (1f - endA);
+                float a = dotAlpha[i][k] * profile * twinkle(dotPhase[i][k]) * fadeIn * SPARKLE_STRENGTH;
+                float size = dp(DOT_SIZE_DP * dotSize[i][k]);
+
+                int dotColor = sparkleColor(t, i);
+                sparklePaint.setStyle(Paint.Style.FILL);
+                sparklePaint.setColor(dotColor);
+                sparklePaint.setAlpha(Math.round(255 * a * 0.22f));
+                canvas.drawCircle(x, y, size * 1.6f, sparklePaint);      // 바깥 빛
+                sparklePaint.setAlpha(Math.round(255 * a));
+                canvas.drawCircle(x, y, size * 0.5f, sparklePaint);      // 밝은 중심
+            }
+
+            // 십자 별 (✦)
+            for (int k = 0; k < RING_STARS; k++) {
+                float t = starT[i][k];
+                double ang = Math.PI * (1.0 + t);
+                float x = sunCx + rr * (float) Math.cos(ang);
+                float y = sunCy + rr * (float) Math.sin(ang);
+                if (x < -10f || x > w + 10f || y < -10f || y > h + 10f) continue;
+
+                float profile = 1f - Math.abs(t - 0.5f) * 2f * (1f - endA);
+                float a = profile * twinkle(starPhase[i][k]) * fadeIn * SPARKLE_STRENGTH;
+                float len = dp(STAR_LEN_DP * starScale[i][k]);
+
+                sparklePaint.setColor(sparkleColor(t, i));
+                sparklePaint.setStyle(Paint.Style.FILL);
+                sparklePaint.setAlpha(Math.round(255 * a * 0.25f));
+                canvas.drawCircle(x, y, len * 0.45f, sparklePaint);
+
+                sparklePaint.setStyle(Paint.Style.STROKE);
+                sparklePaint.setStrokeWidth(dp(1.1f));
+                sparklePaint.setAlpha(Math.round(255 * a * 0.9f));
+                canvas.drawLine(x - len, y, x + len, y, sparklePaint);
+                canvas.drawLine(x, y - len, x, y + len, sparklePaint);
+                // 대각선은 짧고 흐리게 (별이 더 반짝여 보임)
+                float d = len * 0.45f;
+                sparklePaint.setStrokeWidth(dp(0.7f));
+                sparklePaint.setAlpha(Math.round(255 * a * 0.45f));
+                canvas.drawLine(x - d, y - d, x + d, y + d, sparklePaint);
+                canvas.drawLine(x - d, y + d, x + d, y - d, sparklePaint);
+
+                sparklePaint.setStyle(Paint.Style.FILL);
+                sparklePaint.setAlpha(Math.round(255 * a));
+                canvas.drawCircle(x, y, dp(1.3f), sparklePaint);
+            }
+        }
+        sparklePaint.setStyle(Paint.Style.FILL);
+    }
+
+    /** 반짝이 색: 고리의 그 위치 색에 흰빛을 많이 섞어서 (고리 색과 어울리면서 밝게) */
+    private static int sparkleColor(float t, int ring) {
+        if (!RING_MULTICOLOR) return SPARKLE_COLOR;
+        return lerpColor(multiRingColor(t, ring, 255), 0xFFFFFFFF, 0.55f) | 0xFF000000;
+    }
+
+    /** 0.55~1.0 사이로 천천히 오르내리는 밝기 배율 */
+    private float twinkle(float phase) {
+        if (!SPARKLE_TWINKLE) return 1f;
+        return 0.775f + 0.225f * (float) Math.sin(sparklePhase + phase);
     }
 
     private void drawStars(Canvas canvas, int w, int h, float fadeIn) {
@@ -753,6 +1068,18 @@ public class SolarOrbitMenuView extends FrameLayout {
         }
     }
 
+    /** 고리 i 의 u(0~1) 위치 색: 팔레트를 순환하며 보간 + 살짝 흰빛 + 지정한 투명도 */
+    private static int multiRingColor(float u, int ring, int alpha) {
+        int m = RING_PALETTE.length;
+        float x = (u * (m - 1) + ring * RING_COLOR_SHIFT * m) % m;
+        if (x < 0f) x += m;
+        int a = (int) x;
+        float f = x - a;
+        int c = lerpColor(RING_PALETTE[a % m], RING_PALETTE[(a + 1) % m], f);
+        c = lerpColor(c, 0xFFFFFFFF, RING_COLOR_PASTEL);
+        return withAlpha(c, Math.max(0, Math.min(255, alpha)));
+    }
+
     private static int withAlpha(int color, int alpha) {
         return (alpha << 24) | (color & 0x00FFFFFF);
     }
@@ -774,6 +1101,7 @@ public class SolarOrbitMenuView extends FrameLayout {
 
         setVisibility(VISIBLE);
         startWave();
+        startSparkle();
         animateTo(1f, OPEN_MS, new DecelerateInterpolator(1.8f));
     }
 
@@ -807,6 +1135,7 @@ public class SolarOrbitMenuView extends FrameLayout {
                 if (cancelled) return;
                 if (to == 0f && !open) {
                     stopWave();
+                    stopSparkle();
                     setVisibility(INVISIBLE);
                 }
             }
@@ -832,6 +1161,29 @@ public class SolarOrbitMenuView extends FrameLayout {
         waveAnimator.start();
     }
 
+    // 고리 반짝이 깜빡임: 열려 있는 동안만 돈다
+    private void startSparkle() {
+        if (!RING_SPARKLE_ENABLED || !SPARKLE_TWINKLE) return;
+        if (sparkleAnimator != null && sparkleAnimator.isRunning()) return;
+
+        sparkleAnimator = ValueAnimator.ofFloat(0f, (float) (Math.PI * 2));
+        sparkleAnimator.setDuration(SPARKLE_PERIOD_MS);
+        sparkleAnimator.setInterpolator(new LinearInterpolator());
+        sparkleAnimator.setRepeatCount(ValueAnimator.INFINITE);
+        sparkleAnimator.addUpdateListener(anim -> {
+            sparklePhase = (float) anim.getAnimatedValue();
+            invalidate();
+        });
+        sparkleAnimator.start();
+    }
+
+    private void stopSparkle() {
+        if (sparkleAnimator != null) {
+            sparkleAnimator.cancel();
+            sparkleAnimator = null;
+        }
+    }
+
     private void stopWave() {
         if (waveAnimator != null) {
             waveAnimator.cancel();
@@ -844,6 +1196,7 @@ public class SolarOrbitMenuView extends FrameLayout {
         super.onDetachedFromWindow();
         if (progressAnimator != null) progressAnimator.cancel();
         stopWave();
+        stopSparkle();
     }
 
     /** i번째 행성 PNG 한 변 크기(px) = 기본 크기 × 행성별 배율 × 전체 배율 */
@@ -868,6 +1221,7 @@ public class SolarOrbitMenuView extends FrameLayout {
 
         private final Paint shadePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint rimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint overlayPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private float dirX = 0f;
         private float dirY = -1f;
         private boolean hasDirection = false;
@@ -880,6 +1234,8 @@ public class SolarOrbitMenuView extends FrameLayout {
             super(context);
             shadePaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
             rimPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
+            overlayPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.OVERLAY));
+            overlayPaint.setAlpha(Math.round(255 * PLANET_OVERLAY_ALPHA));
         }
 
         void setShadowDirection(float dx, float dy) {
@@ -892,7 +1248,8 @@ public class SolarOrbitMenuView extends FrameLayout {
 
         @Override
         protected void onDraw(Canvas canvas) {
-            if (!SHADOW_ENABLED || !hasDirection || getWidth() <= 0 || getHeight() <= 0) {
+            boolean shade = SHADOW_ENABLED && hasDirection;
+            if ((!shade && !PLANET_OVERLAY_ENABLED) || getWidth() <= 0 || getHeight() <= 0) {
                 super.onDraw(canvas);
                 return;
             }
@@ -903,6 +1260,18 @@ public class SolarOrbitMenuView extends FrameLayout {
             // 행성 그림을 별도 레이어에 그린 뒤, 그 위(불투명한 부분에만)에 그림자 그라디언트를 덮는다
             int saved = canvas.saveLayer(0f, 0f, w, h, null);
             super.onDraw(canvas);
+
+            // 오버레이: 같은 행성 그림을 한 번 더 OVERLAY 로 얹어서 색을 진하게
+            if (PLANET_OVERLAY_ENABLED) {
+                int ov = canvas.saveLayer(0f, 0f, w, h, overlayPaint);
+                super.onDraw(canvas);
+                canvas.restoreToCount(ov);
+            }
+
+            if (!shade) {
+                canvas.restoreToCount(saved);
+                return;
+            }
 
             if (w != shaderW || h != shaderH || dirX != shaderDirX || dirY != shaderDirY) {
                 float cx = w / 2f;

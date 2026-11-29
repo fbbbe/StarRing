@@ -3,18 +3,15 @@ package com.example.starring;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.graphics.Color;
 import android.graphics.RenderEffect;
 import android.graphics.Shader;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -69,12 +66,12 @@ public class GalaxyActivity extends Activity {
 
     // 메뉴 역할 (화면에는 안 보이고 접근성 설명에만 사용)
     private static final String[] MENU_ACTIONS = {
-            "행성 생성",         // 수성
-            "블랙홀 생성",       // 금성
-            "우주 재판장",       // 지구
-            "은하계 이름 변경",  // 화성
-            "커플 채팅",         // 목성  [sh] 커플 채팅 (원래 "은하계", 이동 없음)
-            "행성 둘러보기",     // 토성
+            "블랙홀 생성",       // 수성
+            "우주 재판장",       // 금성
+            "행성 생성",         // 지구
+            "행성 둘러보기",     // 화성
+            "커플 채팅",         // 목성
+            "은하계 이름 변경",  // 토성
             "로그아웃",          // 천왕성
             "탈퇴/연결 끊기"     // 해왕성
     };
@@ -185,8 +182,8 @@ public class GalaxyActivity extends Activity {
         }
     }
 
-    // [sh] 블랙홀 잠금 대상 메뉴: 수성(행성 생성), 화성(이름 변경), 토성(행성 둘러보기)
-    private static final int[] BLACKHOLE_LOCKED_MENUS = {0, 3, 5};
+    // [sh] 블랙홀 잠금 대상 메뉴: 지구(행성 생성), 화성(행성 둘러보기), 토성(이름 변경)
+    private static final int[] BLACKHOLE_LOCKED_MENUS = {2, 3, 5};
 
     private static boolean isBlackholeLockedMenu(int index) {
         for (int locked : BLACKHOLE_LOCKED_MENUS) {
@@ -545,7 +542,7 @@ public class GalaxyActivity extends Activity {
 
     private void onPlanetSelected(int index) {
 
-        // [sh] 블랙홀 잠금: 해결 전에는 행성 생성·이름 변경·둘러보기 막음 (메뉴는 열어 둔 채 안내)
+        // [sh] 블랙홀 잠금: 해결 전에는 행성 생성·둘러보기·이름 변경 막음 (메뉴는 열어 둔 채 안내)
         if (isBlackholeLockedMenu(index)
                 && BlackholeLock.blockIfLocked(this)) {
             return;
@@ -556,17 +553,7 @@ public class GalaxyActivity extends Activity {
         switch (index) {
 
             case 0:
-                // 수성 - 행성 생성
-                startActivity(
-                        new Intent(
-                                this,
-                                PlanetCreateActivity.class
-                        )
-                );
-                break;
-
-            case 1:
-                // 금성 - 블랙홀 생성
+                // 수성 - 블랙홀 생성
                 startActivity(
                         new Intent(
                                 this,
@@ -575,8 +562,8 @@ public class GalaxyActivity extends Activity {
                 );
                 break;
 
-            case 2:
-                // 지구 - 우주 재판장
+            case 1:
+                // 금성 - 우주 재판장
                 startActivity(
                         new Intent(
                                 this,
@@ -585,18 +572,23 @@ public class GalaxyActivity extends Activity {
                 );
                 break;
 
-            case 3:
-                // 화성 - 은하계 이름 변경
+            case 2:
+                // 지구 - 행성 생성
                 startActivity(
                         new Intent(
                                 this,
-                                GalaxyRenameActivity.class
+                                PlanetCreateActivity.class
                         )
                 );
                 break;
 
+            case 3:
+                // 화성 - 행성 둘러보기
+                showPlanetBrowser();
+                break;
+
             case 4:
-                // [sh] 커플 채팅: 역할이 없던 목성("은하계", 이동 없음)에 연결. 블랙홀 잠금 대상 아님
+                // 목성 - 커플 채팅
                 startActivity(
                         new Intent(
                                 this,
@@ -606,8 +598,13 @@ public class GalaxyActivity extends Activity {
                 break;
 
             case 5:
-                // 토성 - 행성 둘러보기
-                showPlanetBrowser();
+                // 토성 - 은하계 이름 변경
+                startActivity(
+                        new Intent(
+                                this,
+                                GalaxyRenameActivity.class
+                        )
+                );
                 break;
 
             case 6:
@@ -628,7 +625,7 @@ public class GalaxyActivity extends Activity {
     }
 
     // ------------------------------------
-    // 토성: 다른 은하계에서 공개한 행성만 조회
+    // 화성: 다른 은하계에서 공개한 행성만 조회
     // ------------------------------------
 
     private void showPlanetBrowser() {
