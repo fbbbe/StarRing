@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- [sh] 재판장: 진행 중인 막대 애니메이션 보관용 태그 -->
+    <item name="court_bar_animator" type="id" />
+</resources>

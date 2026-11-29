@@ -26,6 +26,7 @@ public class CourtMainActivity extends AppCompatActivity {
     private TextView tabLatest;
     private TextView tabDeadline;
     private TextView textEmpty;
+    private View emptyState; // [sh] 빈 상태 묶음 (아이콘 + 안내)
     private TextView textNotice;
 
     private boolean latestFirst = true;
@@ -81,6 +82,7 @@ public class CourtMainActivity extends AppCompatActivity {
         tabLatest = findViewById(R.id.tabLatest);
         tabDeadline = findViewById(R.id.tabDeadline);
         textEmpty = findViewById(R.id.textEmpty);
+        emptyState = findViewById(R.id.emptyState);
         textNotice = findViewById(R.id.textNotice);
 
         findViewById(R.id.btnBack)
@@ -212,6 +214,9 @@ public class CourtMainActivity extends AppCompatActivity {
         textEmpty.setVisibility(
                 posts.isEmpty() ? View.VISIBLE : View.GONE
         );
+
+        // [sh] 빈 상태 화면 (아이콘 + 안내)
+        emptyState.setVisibility(textEmpty.getVisibility());
     }
 
     @Override

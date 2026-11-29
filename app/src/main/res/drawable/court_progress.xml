@@ -1,16 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 투표 막대: A(하늘색)가 채워지는 부분, 나머지는 B(분홍) -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@android:id/background">
         <shape android:shape="rectangle">
-            <corners android:radius="6dp" />
-            <solid android:color="@color/court_purple_light" />
+            <corners android:radius="8dp" />
+            <gradient android:angle="0" android:endColor="#FFD9488F" android:startColor="#FFFF9AD0" />
         </shape>
     </item>
     <item android:id="@android:id/progress">
         <clip>
             <shape android:shape="rectangle">
-                <corners android:radius="6dp" />
-                <solid android:color="@color/court_purple" />
+                <corners android:radius="8dp" />
+                <gradient android:angle="0" android:endColor="#FF7FD4FF" android:startColor="#FF3B8FE8" />
             </shape>
         </clip>
     </item>

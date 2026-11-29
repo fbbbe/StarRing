@@ -97,6 +97,9 @@ public class CourtReconcileActivity extends AppCompatActivity {
 
         setContentView(R.layout.activity_court_reconcile);
 
+        // [sh] 화면 진입 시 내용 블록이 차례로 나타남
+        CourtUi.enter(findViewById(R.id.reconcileContent));
+
         postId = getIntent().getStringExtra(EXTRA_POST_ID);
 
         FirebaseUser user =

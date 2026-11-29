@@ -7,4 +7,11 @@
     <color name="court_purple_light">#B7A9EE</color>
     <color name="court_text">#F2EFFF</color>
     <color name="court_text_sub">#A79FC9</color>
+    <!-- [sh] 재판장 UI 개선: A/B 입장 색, 상태 배지 색 -->
+    <color name="court_side_a">#FF7FD4FF</color>
+    <color name="court_side_b">#FFFF9AD0</color>
+    <color name="court_status_ongoing">#FF7EE3B5</color>
+    <color name="court_status_urgent">#FFFF7A7A</color>
+    <color name="court_status_expired">#FF9A96B8</color>
+    <color name="court_status_resolved">#FFFFD97A</color>
 </resources>

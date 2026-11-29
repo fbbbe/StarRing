@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 정렬 탭 (선택): 보라→핑크 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="@color/court_purple" />
+    <gradient android:angle="0" android:endColor="#FFC562C8" android:startColor="#FF7B5CFF" />
     <corners android:radius="20dp" />
 </shape>

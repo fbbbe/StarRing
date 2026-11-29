@@ -55,43 +55,70 @@
             android:layout_weight="1">
 
             <LinearLayout
+                android:id="@+id/voteContent"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:paddingStart="20dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="20dp"
+                android:paddingBottom="150dp">
+
+                <!-- 상태 배지 + 남은 시간 (아래 여백 150dp: 결과/화해 버튼을 외계인 행성 위로 올려 볼 수 있게) -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/textStatus"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:paddingStart="10dp"
+                        android:paddingTop="3dp"
+                        android:paddingEnd="10dp"
+                        android:paddingBottom="3dp"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/textRemaining"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:textColor="@color/court_text_sub"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
 
                 <TextView
                     android:id="@+id/textTitle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:lineSpacingExtra="4dp"
                     android:textColor="@color/court_text"
-                    android:textSize="22sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/textRemaining"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:textColor="@color/court_text_sub"
-                    android:textSize="12sp"
+                    android:textSize="24sp"
                     android:textStyle="bold" />
 
                 <!-- 갈등 상황 -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
+                    android:layout_marginTop="20dp"
                     android:background="@drawable/court_situation_bg"
                     android:orientation="vertical"
-                    android:padding="16dp">
+                    android:padding="20dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:letterSpacing="0.04"
                         android:text="@string/court_label_situation"
                         android:textColor="@color/court_purple_light"
-                        android:textSize="14sp"
+                        android:textSize="13sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -99,7 +126,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:lineSpacingExtra="4dp"
+                        android:lineSpacingExtra="5dp"
                         android:textColor="@color/court_text"
                         android:textSize="15sp" />
 
@@ -120,10 +147,10 @@
                     android:id="@+id/cardA"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="32dp"
-                    android:background="@drawable/court_position_bg"
+                    android:layout_marginTop="24dp"
+                    android:background="@drawable/court_position_a_bg"
                     android:orientation="vertical"
-                    android:padding="16dp">
+                    android:padding="20dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -135,9 +162,10 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:letterSpacing="0.04"
                             android:text="@string/court_position_a"
-                            android:textColor="@color/court_purple_light"
-                            android:textSize="14sp"
+                            android:textColor="@color/court_side_a"
+                            android:textSize="13sp"
                             android:textStyle="bold" />
 
                     </LinearLayout>
@@ -147,7 +175,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:lineSpacingExtra="4dp"
+                        android:lineSpacingExtra="5dp"
                         android:textColor="@color/court_text"
                         android:textSize="15sp" />
 
@@ -157,7 +185,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:text="@string/court_see_more"
-                        android:textColor="@color/court_purple_light"
+                        android:textColor="@color/court_side_a"
                         android:textSize="13sp"
                         android:textStyle="bold"
                         android:visibility="gone" />
@@ -168,10 +196,10 @@
                     android:id="@+id/cardB"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:background="@drawable/court_position_bg"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/court_position_b_bg"
                     android:orientation="vertical"
-                    android:padding="16dp">
+                    android:padding="20dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -183,9 +211,10 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:letterSpacing="0.04"
                             android:text="@string/court_position_b"
-                            android:textColor="@color/court_purple_light"
-                            android:textSize="14sp"
+                            android:textColor="@color/court_side_b"
+                            android:textSize="13sp"
                             android:textStyle="bold" />
 
                     </LinearLayout>
@@ -195,7 +224,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:lineSpacingExtra="4dp"
+                        android:lineSpacingExtra="5dp"
                         android:textColor="@color/court_text"
                         android:textSize="15sp" />
 
@@ -205,7 +234,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:text="@string/court_see_more"
-                        android:textColor="@color/court_purple_light"
+                        android:textColor="@color/court_side_b"
                         android:textSize="13sp"
                         android:textStyle="bold"
                         android:visibility="gone" />
@@ -216,7 +245,7 @@
                     android:id="@+id/layoutVoteButtons"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="40dp"
+                    android:layout_marginTop="32dp"
                     android:orientation="vertical">
 
                     <TextView
@@ -240,10 +269,11 @@
                             android:layout_height="56dp"
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1"
-                            android:background="@drawable/court_button_primary"
+                            android:background="@drawable/court_button_a"
                             android:clickable="true"
+                            android:elevation="4dp"
                             android:focusable="true"
-                            android:foreground="?attr/selectableItemBackground"
+                            android:foreground="@drawable/court_ripple_button"
                             android:gravity="center"
                             android:maxLines="1"
                             android:text="@string/court_vote_a"
@@ -257,14 +287,15 @@
                             android:layout_height="56dp"
                             android:layout_marginStart="6dp"
                             android:layout_weight="1"
-                            android:background="@drawable/court_button_secondary"
+                            android:background="@drawable/court_button_b"
                             android:clickable="true"
+                            android:elevation="4dp"
                             android:focusable="true"
-                            android:foreground="?attr/selectableItemBackground"
+                            android:foreground="@drawable/court_ripple_button"
                             android:gravity="center"
                             android:maxLines="1"
                             android:text="@string/court_vote_b"
-                            android:textColor="@color/court_bg"
+                            android:textColor="@color/court_text"
                             android:textSize="16sp"
                             android:textStyle="bold" />
                     </LinearLayout>
@@ -275,10 +306,10 @@
                     android:id="@+id/layoutResult"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="40dp"
-                    android:background="@drawable/court_situation_bg"
+                    android:layout_marginTop="28dp"
+                    android:background="@drawable/court_card_bg"
                     android:orientation="vertical"
-                    android:padding="16dp"
+                    android:padding="20dp"
                     android:visibility="gone">
 
                     <TextView
@@ -293,8 +324,8 @@
                         android:id="@+id/barResult"
                         style="?android:attr/progressBarStyleHorizontal"
                         android:layout_width="match_parent"
-                        android:layout_height="12dp"
-                        android:layout_marginTop="14dp"
+                        android:layout_height="16dp"
+                        android:layout_marginTop="16dp"
                         android:indeterminate="false"
                         android:max="100"
                         android:progressDrawable="@drawable/court_progress" />
@@ -309,18 +340,20 @@
                             android:id="@+id/textPercentA"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
                             android:layout_weight="1"
-                            android:textColor="@color/court_text"
-                            android:textSize="14sp" />
+                            android:textColor="@color/court_side_a"
+                            android:textSize="15sp" />
 
                         <TextView
                             android:id="@+id/textPercentB"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
                             android:layout_weight="1"
                             android:gravity="end"
-                            android:textColor="@color/court_text"
-                            android:textSize="14sp" />
+                            android:textColor="@color/court_side_b"
+                            android:textSize="15sp" />
                     </LinearLayout>
 
                     <TextView
@@ -340,8 +373,9 @@
                     android:layout_marginTop="16dp"
                     android:background="@drawable/court_button_reconcile"
                     android:clickable="true"
+                    android:elevation="4dp"
                     android:focusable="true"
-                    android:foreground="?attr/selectableItemBackground"
+                    android:foreground="@drawable/court_ripple_button"
                     android:gravity="center"
                     android:text="@string/court_reconcile_go"
                     android:textColor="@color/court_text"

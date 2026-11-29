@@ -30,6 +30,9 @@ public class CourtWriteActivity extends AppCompatActivity {
 
         setContentView(R.layout.activity_court_write);
 
+        // [sh] 화면 진입 시 내용 블록이 차례로 나타남
+        CourtUi.enter(findViewById(R.id.writeContent));
+
         editTitle = findViewById(R.id.editTitle);
         editSituation = findViewById(R.id.editSituation);
         editMyPosition = findViewById(R.id.editMyPosition);

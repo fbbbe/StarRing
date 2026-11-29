@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 재판장 목록: 카드가 차례로 등장 -->
+<layoutAnimation xmlns:android="http://schemas.android.com/apk/res/android"
+    android:animation="@anim/court_item_enter"
+    android:animationOrder="normal"
+    android:delay="15%" />

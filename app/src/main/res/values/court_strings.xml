@@ -59,4 +59,10 @@
     <string name="court_my_empty_past">아직 화해한 블랙홀이 없어요</string>
     <string name="court_already_open">이미 진행 중인 블랙홀이 있어요. 화해를 마치면 새로 만들 수 있어요</string>
 
+    <!-- [sh] 재판장 UI 개선 -->
+    <string name="court_status_ongoing">진행 중</string>
+    <string name="court_status_urgent">마감 임박</string>
+    <string name="court_status_expired">마감됨</string>
+    <string name="court_status_resolved">화해 완료</string>
+    <string name="court_empty_hint">고민되는 갈등이 있다면\n첫 블랙홀을 열어 다른 커플의 판결을 받아 보세요</string>
 </resources>
