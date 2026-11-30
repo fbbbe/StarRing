@@ -99,13 +99,17 @@
             android:name=".PlanetDetailActivity"
             android:exported="false" />
 
+        <!-- [sh] 키보드 가림 수정: adjustResize -->
         <activity
             android:name=".GalaxyDestroyActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
+        <!-- [sh] 키보드 가림 수정: adjustResize -->
         <activity
             android:name=".GalaxyRenameActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".chat.ChatActivity"

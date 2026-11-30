@@ -4,6 +4,8 @@ package com.example.starring;
 import android.app.Activity;
 
 import com.example.starring.common.BlackholeLock;
+// [sh] 키보드 가림 수정
+import com.example.starring.common.InsetsHelper;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -243,6 +245,18 @@ public class GalaxyRenameActivity extends Activity {
         btnSave.setOnClickListener(v -> saveName());
 
         setContentView(scroll);
+
+        // [sh] 키보드 가림 수정: ScrollView에 시스템바+키보드 inset padding,
+        // 입력칸 포커스 시/키보드 높이 변화 시 입력칸~변경 버튼까지 보이도록 스크롤
+        Runnable revealInput = () -> {
+            if (editName.hasFocus()) {
+                InsetsHelper.scrollIntoView(scroll, editName, btnSave);
+            }
+        };
+        InsetsHelper.applySystemBarsAndIme(scroll, revealInput);
+        editName.setOnFocusChangeListener((v, hasFocus) -> {
+            if (hasFocus) v.post(revealInput);
+        });
     }
 
     // ==========================================

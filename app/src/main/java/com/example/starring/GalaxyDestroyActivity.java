@@ -17,6 +17,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+// [sh] 키보드 가림 수정
+import com.example.starring.common.InsetsHelper;
 import com.example.starring.common.Navigator;
 import com.example.starring.data.GalaxyRepository;
 import com.google.firebase.auth.FirebaseAuth;
@@ -232,6 +234,19 @@ public class GalaxyDestroyActivity extends Activity {
         );
 
         setContentView(root);
+
+        // [sh] 키보드 가림 수정: 루트에 시스템바+키보드 inset padding → 하단 소멸 버튼이 키보드 위로,
+        // 입력칸 포커스 시/키보드 높이 변화 시 ScrollView를 입력칸이 보이도록 스크롤
+        Runnable revealInput = () -> {
+            if (editConfirm.hasFocus()) {
+                InsetsHelper.scrollIntoView(scroll, editConfirm, editConfirm);
+            }
+        };
+        InsetsHelper.applySystemBarsAndIme(root, revealInput);
+        editConfirm.setOnFocusChangeListener((v, hasFocus) -> {
+            if (hasFocus) v.post(revealInput);
+        });
+
         refreshButton();
     }
 
