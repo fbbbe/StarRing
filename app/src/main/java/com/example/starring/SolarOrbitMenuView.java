@@ -1299,6 +1299,20 @@ public class SolarOrbitMenuView extends FrameLayout {
         stopSparkle();
     }
 
+    // [sh] 성능: 메뉴가 열린 채 화면이 꺼지거나 다른 화면에 가려지면 무한 애니메이터(일렁임·반짝이)를 멈추고,
+    // 다시 보일 때 메뉴가 열려 있으면 재시작 (닫힌 상태에서는 원래대로 돌지 않음)
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (visibility != VISIBLE) {
+            stopWave();
+            stopSparkle();
+        } else if (open) {
+            startWave();
+            startSparkle();
+        }
+    }
+
     /** i번째 행성 PNG 한 변 크기(px) = 기본 크기 × 행성별 배율 × 전체 배율 */
     private int iconSizePx(int index, float multiplier) {
         float scale = SIZE_SCALE[index % SIZE_SCALE.length];

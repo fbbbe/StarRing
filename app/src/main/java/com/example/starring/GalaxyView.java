@@ -83,6 +83,9 @@ public class GalaxyView extends View {
 
     // [sh] 성능: 고정 별 레이어 캐시 상태
     private Object starLayer;          // API 29+ 하드웨어 가속일 때만 StarLayer (그 외엔 직접 그림)
+    private Object bodyLayer;          // [sh] 성능: 별자리·초신성·백색왜성 레이어 (StarLayer)
+    private int bodiesVersion = 0;     // 별자리·특수천체 목록이 바뀌면 증가
+    private int layerBodiesVersion = -1;
     private int starsVersion = 0;      // 별 목록이 바뀌면 증가
     private int layerStarsVersion = -1;
     private float layerZoom = -1f;
@@ -776,6 +779,7 @@ public class GalaxyView extends View {
             }
         }
 
+        bodiesVersion++; // [sh] 성능: 천체 레이어 다시 만들기
         limitCamera();
         invalidate();
     }
@@ -877,6 +881,7 @@ public class GalaxyView extends View {
             );
         }
 
+        bodiesVersion++; // [sh] 성능: 천체 레이어 다시 만들기
         limitCamera();
         invalidate();
     }
@@ -951,9 +956,8 @@ public class GalaxyView extends View {
         canvas.save();
         canvas.translate(blackholeEffect.shakeX(), blackholeEffect.shakeY());
 
-        drawStars(canvas);
-        drawBodies(canvas, visibleConstellations);
-        drawBodies(canvas, visibleSpecialBodies);
+        // [sh] 성능: 고정 별·반짝이는 별·별자리·초신성·백색왜성 (안 움직이는 건 레이어)
+        drawStaticLayers(canvas);
         drawBodies(canvas, visiblePlanets);
         drawBlackhole(canvas);   // na가 추가
 
@@ -1048,8 +1052,10 @@ public class GalaxyView extends View {
         // [sh] 성능: 화면에서 빠지면 고정 별 레이어(GPU 텍스처)를 놓아 주고, 다시 붙으면 새로 만듦
         if (starLayer != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ((StarLayer) starLayer).release();
+            ((StarLayer) bodyLayer).release();
         }
         layerStarsVersion = -1;
+        layerBodiesVersion = -1;
         super.onDetachedFromWindow();
     }
 
@@ -1063,14 +1069,15 @@ public class GalaxyView extends View {
         }
     }
 
-    // [sh] 성능: 별 그리기
+    // [sh] 성능: 안 움직이는 것 그리기 (그리는 순서는 예전과 같음: 고정 별 → 반짝이는 별 → 별자리 → 초신성·백색왜성)
     //  - 반짝이지 않는 별(대부분)은 고정 별 레이어(RenderNode)에 한 번 그려 두고, 드래그 땐 이동만
     //  - 반짝이는 별(화면 근처 약 MAX_TWINKLE_STARS개, 별마다 고정)만 매 프레임 그림
-    //  - 레이어를 못 쓰는 경우(API 28 이하·소프트웨어 Canvas)와 핀치 줌 중에는 직접 그림
-    //  별 위치·크기·그림·반짝임 공식은 예전과 같음
-    private void drawStars(Canvas canvas) {
+    //  - 별자리·초신성·백색왜성은 천체 레이어(RenderNode)에 한 번 그려 두고 이동만 (반짝이는 별 위에 놓여 겹침 순서 유지)
+    //  - 레이어를 못 쓰는 경우(API 28 이하·소프트웨어 Canvas)와 핀치 줌 중에는 예전처럼 직접 그림
+    //  위치·크기·그림·반짝임 공식은 예전과 같음
+    private void drawStaticLayers(Canvas canvas) {
 
-        if (stars.isEmpty() || getWidth() == 0 || getHeight() == 0) {
+        if (getWidth() == 0 || getHeight() == 0) {
             twinkleStars.clear();
             return;
         }
@@ -1091,13 +1098,13 @@ public class GalaxyView extends View {
                 layerStarsVersion = starsVersion;
                 layerZoom = zoom;
             }
-            drawStaticStarsDirect(canvas);
-            drawTwinkleStars(canvas, now);
+            drawStaticDirect(canvas, now);
             return;
         }
 
         if (starLayer == null) {
-            starLayer = new StarLayer();
+            starLayer = new StarLayer("galaxyStars");
+            bodyLayer = new StarLayer("galaxyBodies");
         }
 
         // 핀치 줌 중(줌이 바뀐 지 ZOOM_SETTLE_MS 안): 레이어를 매번 새로 만들지 않고 직접 그림.
@@ -1114,39 +1121,77 @@ public class GalaxyView extends View {
                     invalidate();
                 }, ZOOM_SETTLE_MS);
             }
-            drawStaticStarsDirect(canvas);
-            drawTwinkleStars(canvas, now);
+            drawStaticDirect(canvas, now);
             return;
         }
 
         float marginX = getWidth() * LAYER_MARGIN;
         float marginY = getHeight() * LAYER_MARGIN;
 
-        boolean rebuild = layerStarsVersion != starsVersion
-                || layerZoom != zoom
+        // 카메라가 레이어 범위를 벗어났거나 줌·크기가 바뀌면 두 레이어 모두 다시 기록
+        boolean cameraMoved = layerZoom != zoom
                 || layerWidth != getWidth()
                 || layerHeight != getHeight()
                 || Math.abs(offsetX - layerOffsetX) > marginX
                 || Math.abs(offsetY - layerOffsetY) > marginY;
 
-        if (rebuild) {
+        if (cameraMoved) {
             layerZoom = zoom;
             layerOffsetX = offsetX;
             layerOffsetY = offsetY;
             layerWidth = getWidth();
             layerHeight = getHeight();
-            layerStarsVersion = starsVersion;
-            chooseTwinkleStars(zoom, offsetX, offsetY, marginX, marginY);
-            ((StarLayer) starLayer).record(this, marginX, marginY);
         }
 
-        canvas.save();
-        canvas.translate(offsetX - layerOffsetX - marginX,
-                offsetY - layerOffsetY - marginY);
-        ((StarLayer) starLayer).draw(canvas);
-        canvas.restore();
+        // 별 목록이 바뀌었을 때만 별 레이어, 별자리·특수천체가 바뀌었을 때만 천체 레이어를 다시 기록
+        if (cameraMoved || layerStarsVersion != starsVersion) {
+            layerStarsVersion = starsVersion;
+            chooseTwinkleStars(zoom, offsetX, offsetY, marginX, marginY);
+            ((StarLayer) starLayer).record(this, false, marginX, marginY);
+        }
+        if (cameraMoved || layerBodiesVersion != bodiesVersion) {
+            layerBodiesVersion = bodiesVersion;
+            ((StarLayer) bodyLayer).record(this, true, marginX, marginY);
+        }
 
-        drawTwinkleStars(canvas, now);
+        float dx = offsetX - layerOffsetX - marginX;
+        float dy = offsetY - layerOffsetY - marginY;
+
+        if (!stars.isEmpty()) {
+            canvas.save();
+            canvas.translate(dx, dy);
+            ((StarLayer) starLayer).draw(canvas);
+            canvas.restore();
+
+            drawTwinkleStars(canvas, now);
+        }
+
+        if (!visibleConstellations.isEmpty() || !visibleSpecialBodies.isEmpty()) {
+            canvas.save();
+            canvas.translate(dx, dy);
+            ((StarLayer) bodyLayer).draw(canvas);
+            canvas.restore();
+        }
+    }
+
+    /** [sh] 성능: 레이어 없이 예전처럼 직접 그림 (같은 순서) */
+    private void drawStaticDirect(Canvas canvas, long now) {
+        if (!stars.isEmpty()) {
+            drawStaticStarsDirect(canvas);
+            drawTwinkleStars(canvas, now);
+        } else {
+            twinkleStars.clear();
+        }
+        drawBodies(canvas, visibleConstellations);
+        drawBodies(canvas, visibleSpecialBodies);
+    }
+
+    /** [sh] 성능: 천체 레이어용 — 레이어 좌표(화면 + 상하좌우 여유)로 별자리·초신성·백색왜성을 그림 */
+    private void drawBodiesForLayer(Canvas canvas, float marginX, float marginY) {
+        drawBodiesAt(canvas, visibleConstellations,
+                layerOffsetX + marginX, layerOffsetY + marginY, layerZoom, marginX, marginY);
+        drawBodiesAt(canvas, visibleSpecialBodies,
+                layerOffsetX + marginX, layerOffsetY + marginY, layerZoom, marginX, marginY);
     }
 
     /**
@@ -1218,7 +1263,9 @@ public class GalaxyView extends View {
         // 별 반짝임 애니메이션 시간
         float time = nowMs / 1000f;
 
-        for (Star star : twinkleStars) {
+        // [sh] 성능: 매 프레임 반복자 객체를 만들지 않도록 인덱스로 돎
+        for (int ti = 0, tn = twinkleStars.size(); ti < tn; ti++) {
+            Star star = twinkleStars.get(ti);
 
             // 별마다 다른 시작 위치와 반짝임 속도
             float phase = star.x * 0.037f + star.y * 0.061f;
@@ -1289,20 +1336,25 @@ public class GalaxyView extends View {
      */
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.Q)
     private static final class StarLayer {
-        private final android.graphics.RenderNode node =
-                new android.graphics.RenderNode("galaxyStars");
+        private final android.graphics.RenderNode node;
 
-        StarLayer() {
+        StarLayer(String name) {
+            node = new android.graphics.RenderNode(name);
             node.setUseCompositingLayer(USE_GPU_LAYER, null);
         }
 
-        void record(GalaxyView view, float marginX, float marginY) {
+        /** bodies=false: 고정 별, true: 별자리·초신성·백색왜성 */
+        void record(GalaxyView view, boolean bodies, float marginX, float marginY) {
             int w = Math.round(view.getWidth() + marginX * 2f);
             int h = Math.round(view.getHeight() + marginY * 2f);
             node.setPosition(0, 0, w, h);
             android.graphics.RecordingCanvas c = node.beginRecording(w, h);
             try {
-                view.drawStaticStarsForLayer(c, marginX, marginY);
+                if (bodies) {
+                    view.drawBodiesForLayer(c, marginX, marginY);
+                } else {
+                    view.drawStaticStarsForLayer(c, marginX, marginY);
+                }
             } finally {
                 node.endRecording();
             }
@@ -1319,11 +1371,22 @@ public class GalaxyView extends View {
 
     private void drawBodies(
             Canvas canvas, ArrayList<Body> bodies) {
+        drawBodiesAt(canvas, bodies, offsetX, offsetY, zoom, 0f, 0f);
+    }
+
+    /**
+     * [sh] 성능: 카메라(ox, oy, z)와 여유(margin)를 받아 그림 (레이어 기록에도 씀).
+     * 매 프레임 반복자 객체를 만들지 않도록 인덱스로 돎. 위치·크기 계산은 예전과 같음
+     */
+    private void drawBodiesAt(Canvas canvas, ArrayList<Body> bodies,
+                              float ox, float oy, float z,
+                              float marginX, float marginY) {
 
         float centerX = getWidth() / 2f;
         float centerY = getHeight() / 2f;
 
-        for (Body body : bodies) {
+        for (int bi = 0, bn = bodies.size(); bi < bn; bi++) {
+            Body body = bodies.get(bi);
 
             Bitmap bitmap = getBodyBitmap(body);
 
@@ -1331,22 +1394,22 @@ public class GalaxyView extends View {
                 continue;
             }
 
-            float x = centerX + offsetX
-                    + body.x * density * zoom;
+            float x = centerX + ox
+                    + body.x * density * z;
 
-            float y = centerY + offsetY
-                    + body.y * density * zoom;
+            float y = centerY + oy
+                    + body.y * density * z;
 
             if (body.type == PLANET) {
                 y += (float) Math.sin(2.0 * Math.PI
                         * (android.os.SystemClock.uptimeMillis() / PLANET_FLOAT_MS
-                        + body.id * 0.37)) * PLANET_FLOAT_DP * density * zoom;
+                        + body.id * 0.37)) * PLANET_FLOAT_DP * density * z;
             }
 
             // 별자리·초신성·백색왜성·행성은
             // 위치와 크기 모두 줌 적용
-            float width = body.width * density * zoom;
-            float height = body.height * density * zoom;
+            float width = body.width * density * z;
+            float height = body.height * density * z;
 
             if (body.type == PLANET && bitmap.getWidth() > 0) {
                 height = width * bitmap.getHeight()
@@ -1357,9 +1420,9 @@ public class GalaxyView extends View {
             float halfH = height / 2f;
 
             if (x + halfW < 0 ||
-                    x - halfW > getWidth() ||
+                    x - halfW > getWidth() + marginX * 2f ||
                     y + halfH < 0 ||
-                    y - halfH > getHeight()) {
+                    y - halfH > getHeight() + marginY * 2f) {
                 continue;
             }
 
