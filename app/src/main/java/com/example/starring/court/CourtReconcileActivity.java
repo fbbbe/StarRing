@@ -26,7 +26,6 @@ import com.google.firebase.firestore.ListenerRegistration;
 
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 public class CourtReconcileActivity extends AppCompatActivity {
@@ -283,7 +282,6 @@ public class CourtReconcileActivity extends AppCompatActivity {
         post.situation = doc.getString("situation");
 
         post.createdAt = timeOf(doc, "createdAt");
-        post.deadlineAt = timeOf(doc, "deadlineAt");
         post.resolvedAt = timeOf(doc, "resolvedAt");
 
         partnerUid = null;
@@ -607,30 +605,11 @@ public class CourtReconcileActivity extends AppCompatActivity {
 
             textSwallowed.setText(swallowed + "개");
 
-            if (swallowed >= availableStars) {
-
-                textNext.setText(
-                        R.string.court_reconcile_no_more
-                );
-
+            if (availableStars > 0 && swallowed >= availableStars) {
+                textNext.setText("현재 삼킬 수 있는 별이 없어요");
             } else {
-
-                long left = StarConsumption.millisUntilNext(
-                        post.createdAt,
-                        post.resolvedAt,
-                        System.currentTimeMillis()
-                );
-
-                long seconds = left / 1000L;
-
-                textNext.setText(
-                        String.format(
-                                Locale.US,
-                                "다음 별까지 %02d:%02d",
-                                seconds / 60,
-                                seconds % 60
-                        )
-                );
+                // 30분 단위 별 소모는 유지하되 다음 시각은 표시하지 않음.
+                textNext.setText("블랙홀이 계속 별을 삼키고 있어요");
             }
 
             textGuide.setText(

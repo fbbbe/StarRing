@@ -6,8 +6,6 @@ import android.animation.PropertyValuesHolder;
 import android.content.Intent;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.text.TextUtils;
 import android.view.View;
 import android.widget.ProgressBar;
@@ -33,9 +31,6 @@ public class CourtVoteActivity extends AppCompatActivity {
     private final FirebaseFirestore db =
             FirebaseFirestore.getInstance();
 
-    private final Handler handler =
-            new Handler(Looper.getMainLooper());
-
     private String postId;
     private String uid;
 
@@ -46,7 +41,6 @@ public class CourtVoteActivity extends AppCompatActivity {
 
     private boolean voteLoaded = false;
     private boolean voting = false;
-    private boolean lastExpired = false;
 
     private int savedVote = CourtPost.VOTE_NONE;
 
@@ -84,30 +78,6 @@ public class CourtVoteActivity extends AppCompatActivity {
 
     private ProgressBar barResult;
 
-    private int remainingNormalColor;
-
-    private final Runnable ticker = new Runnable() {
-        @Override
-        public void run() {
-
-            if (currentPost != null) {
-
-                CourtPostAdapter.bindRemaining(
-                        textRemaining,
-                        currentPost,
-                        remainingNormalColor
-                );
-
-                CourtUi.bindStatus(textStatus, currentPost); // [sh]
-
-                if (currentPost.isExpired() != lastExpired) {
-                    render();
-                }
-            }
-
-            handler.postDelayed(this, 1000);
-        }
-    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -159,8 +129,8 @@ public class CourtVoteActivity extends AppCompatActivity {
         cardA = findViewById(R.id.cardA);
         cardB = findViewById(R.id.cardB);
 
-        remainingNormalColor =
-                textRemaining.getCurrentTextColor();
+        // 기존 vote XML의 24시간 타이머 영역은 표시하지 않는다.
+        textRemaining.setVisibility(View.GONE);
 
         // 재판 데이터를 읽기 전에는 투표 버튼 비활성화
         layoutVoteButtons.setVisibility(View.GONE);
@@ -322,7 +292,6 @@ public class CourtVoteActivity extends AppCompatActivity {
         post.votesB = b == null ? 0 : b.intValue();
 
         post.createdAt = timeOf(doc, "createdAt");
-        post.deadlineAt = timeOf(doc, "deadlineAt");
         post.resolvedAt = timeOf(doc, "resolvedAt");
 
         // 재판을 만든 커플의 두 계정은 투표 불가
@@ -370,7 +339,7 @@ public class CourtVoteActivity extends AppCompatActivity {
         if (currentPost.isExpired()) {
             CourtNotice.show(
                     this,
-                    "투표가 마감되었습니다."
+                    "화해가 완료되어 투표가 종료되었습니다."
             );
             return;
         }
@@ -431,12 +400,6 @@ public class CourtVoteActivity extends AppCompatActivity {
         bindCollapsible(textPositionA, toggleA, post.positionA, COLLAPSED_LINES);
         bindCollapsible(textPositionB, toggleB, post.positionB, COLLAPSED_LINES);
 
-        CourtPostAdapter.bindRemaining(
-                textRemaining,
-                post,
-                remainingNormalColor
-        );
-
         CourtUi.bindStatus(textStatus, post); // [sh]
 
         boolean voted =
@@ -444,8 +407,6 @@ public class CourtVoteActivity extends AppCompatActivity {
 
         boolean expired = post.isExpired();
         boolean mine = post.mine;
-
-        lastExpired = expired;
 
         boolean showResult = voted || expired || mine;
 
@@ -494,7 +455,7 @@ public class CourtVoteActivity extends AppCompatActivity {
 
             } else if (expired) {
 
-                textMyVote.setText("투표가 마감되었어요");
+                textMyVote.setText("화해가 완료되어 투표가 종료되었어요");
 
             } else {
 
@@ -515,23 +476,6 @@ public class CourtVoteActivity extends AppCompatActivity {
     // ==========================================
     // 화면 생명주기
     // ==========================================
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-
-        handler.removeCallbacks(ticker);
-
-        handler.post(ticker);
-    }
-
-    @Override
-    protected void onPause() {
-
-        handler.removeCallbacks(ticker);
-
-        super.onPause();
-    }
 
     @Override
     protected void onStop() {

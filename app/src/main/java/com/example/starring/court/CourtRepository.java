@@ -18,7 +18,6 @@ import com.google.firebase.firestore.Query;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,9 +26,6 @@ public final class CourtRepository {
 
     private static final String TAG = "CourtRepository";
     private static final String COLLECTION = "courtPosts";
-
-    private static final long VOTE_DURATION =
-            24L * 60L * 60L * 1000L;
 
     private static final FirebaseFirestore db =
             FirebaseFirestore.getInstance();
@@ -300,9 +296,6 @@ public final class CourtRepository {
         post.createdAt =
                 timestampToMillis(doc, "createdAt");
 
-        post.deadlineAt =
-                timestampToMillis(doc, "deadlineAt");
-
         post.resolvedAt =
                 timestampToMillis(doc, "resolvedAt");
 
@@ -355,32 +348,9 @@ public final class CourtRepository {
         List<CourtPost> result =
                 new ArrayList<>(merged.values());
 
-        if (latestFirst) {
-
-            Collections.sort(result,
-                    (a, b) -> Long.compare(
-                            b.createdAt, a.createdAt));
-
-        } else {
-
-            // 마감임박순: 아직 진행 중인 글을 마감이 가까운 순으로 먼저,
-            // 이미 마감된 글은 맨 뒤로 (마감된 글끼리는 최근에 마감된 순)
-            Collections.sort(result, (a, b) -> {
-
-                boolean aExpired = a.isExpired();
-                boolean bExpired = b.isExpired();
-
-                if (aExpired != bExpired) {
-                    return aExpired ? 1 : -1;
-                }
-
-                if (aExpired) {
-                    return Long.compare(b.deadlineAt, a.deadlineAt);
-                }
-
-                return Long.compare(a.deadlineAt, b.deadlineAt);
-            });
-        }
+        // 모든 화면에서 재판은 생성일 기준 최신순으로 정렬한다.
+        // 기존 호출부와의 호환을 위해 인자는 유지한다.
+        result.sort((a, b) -> Long.compare(b.createdAt, a.createdAt));
 
         return result;
     }
@@ -577,16 +547,6 @@ public final class CourtRepository {
                                         FieldValue.serverTimestamp()
                                 );
 
-                                data.put(
-                                        "deadlineAt",
-                                        new Timestamp(
-                                                new Date(
-                                                        System.currentTimeMillis()
-                                                                + VOTE_DURATION
-                                                )
-                                        )
-                                );
-
                                 data.put("resolvedAt", null);
 
                                 return ref.set(data);
@@ -659,17 +619,9 @@ public final class CourtRepository {
                 );
             }
 
-            Timestamp deadline =
-                    post.getTimestamp("deadlineAt");
-
-            if (deadline == null
-                    || System.currentTimeMillis()
-                    >= deadline.toDate().getTime()
-                    || post.getTimestamp("resolvedAt") != null) {
-
-                throw new IllegalStateException(
-                        "투표가 마감되었습니다."
-                );
+            // 24시간 제한 없음: 두 사람이 화해하기 전까지 투표 가능.
+            if (post.getTimestamp("resolvedAt") != null) {
+                throw new IllegalStateException("화해가 완료된 재판입니다.");
             }
 
             String voteField =

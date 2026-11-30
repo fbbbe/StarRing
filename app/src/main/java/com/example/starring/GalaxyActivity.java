@@ -179,15 +179,6 @@ public class GalaxyActivity extends Activity {
         refreshCourtGalaxy();
     };
 
-    private final Runnable blackholeLabelTicker =
-            new Runnable() {
-                @Override
-                public void run() {
-                    updateBlackholeLabel();
-                    handler.postDelayed(this, 1000);
-                }
-            };
-
     private CourtPost getCurrentBlackhole() {
 
         List<CourtPost> open =
@@ -1049,28 +1040,9 @@ public class GalaxyActivity extends Activity {
         );
     }
 
-    // ====================================
-    // 블랙홀 타이머
-    // ====================================
-
+    // 블랙홀 남은 시간 표시 제거 (생성 후 무기한 진행)
     private void updateBlackholeLabel() {
-
-        CourtPost post = getCurrentBlackhole();
-
-        if (post == null) {
-
-            galaxyView.setBlackholeLabel(
-                    null,
-                    false
-            );
-
-            return;
-        }
-
-        galaxyView.setBlackholeLabel(
-                post.remainingClock(),
-                post.isExpired() || post.isUrgent()
-        );
+        galaxyView.setBlackholeLabel(null, false);
     }
 
     // ====================================
@@ -1087,9 +1059,6 @@ public class GalaxyActivity extends Activity {
 
         refreshCourtGalaxy();
 
-        handler.removeCallbacks(blackholeLabelTicker);
-        handler.post(blackholeLabelTicker);
-
         handler.removeCallbacks(dateChecker);
         handler.post(dateChecker);
 
@@ -1104,7 +1073,6 @@ public class GalaxyActivity extends Activity {
         CourtRepository.removeObserver(courtObserver);
 
         handler.removeCallbacks(dateChecker);
-        handler.removeCallbacks(blackholeLabelTicker);
 
         super.onPause();
 

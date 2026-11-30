@@ -3,6 +3,13 @@ package com.example.starring.court;
 
 import android.os.Bundle;
 import android.view.View;
+import android.view.Gravity;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
 import android.widget.EditText;
 import android.widget.Toast;
 
@@ -28,33 +35,166 @@ public class CourtWriteActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
-        setContentView(R.layout.activity_court_write);
-
-        // [sh] 화면 진입 시 내용 블록이 차례로 나타남
-        CourtUi.enter(findViewById(R.id.writeContent));
+        CourtChatTheme.configureBars(this);
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        createScreen();
 
         editTitle = findViewById(R.id.editTitle);
         editSituation = findViewById(R.id.editSituation);
         editMyPosition = findViewById(R.id.editMyPosition);
         editOtherPosition = findViewById(R.id.editOtherPosition);
-
         btnSend = findViewById(R.id.btnSend);
 
         findViewById(R.id.btnBack).setOnClickListener(v -> {
-            if (!saving) {
-                finish();
-            }
+            if (!saving) finish();
         });
-
         btnSend.setOnClickListener(v -> send());
 
-        // [sh] 키보드 가림 수정: 시스템바+키보드 여백, 포커스된 입력칸~전송 버튼이 보이게 스크롤
+        // 기존 키보드 가림 보정/스크롤 로직을 그대로 유지
         InsetsHelper.applyAndRevealFocused(
                 findViewById(R.id.writeRoot),
                 findViewById(R.id.writeScroll),
                 btnSend,
                 editTitle, editSituation, editMyPosition, editOtherPosition);
+    }
+
+    /**
+     * 채팅 화면 테마의 블랙홀 생성 화면.
+     * 입력 항목 ID를 기존과 동일하게 유지하여 Firestore 저장 로직을 그대로 사용한다.
+     * 기존 activity_court_write.xml은 삭제하거나 수정할 필요가 없다.
+     */
+    private void createScreen() {
+        final int match = ViewGroup.LayoutParams.MATCH_PARENT;
+        FrameLayout screen = new FrameLayout(this);
+        screen.addView(new CourtChatTheme.Starfield(this),
+                new FrameLayout.LayoutParams(match, match));
+
+        LinearLayout root = new LinearLayout(this);
+        root.setId(R.id.writeRoot);
+        root.setOrientation(LinearLayout.VERTICAL);
+        screen.addView(root, new FrameLayout.LayoutParams(match, match));
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(19), dp(10), dp(21), dp(13));
+        root.addView(header, new LinearLayout.LayoutParams(match, dp(88)));
+        TextView back = CourtChatTheme.centeredText(this, "‹", 38,
+                CourtChatTheme.WHITE, false);
+        back.setId(R.id.btnBack);
+        back.setClickable(true);
+        back.setContentDescription("뒤로가기");
+        header.addView(back, new LinearLayout.LayoutParams(dp(40), match));
+
+        LinearLayout titleGroup = new LinearLayout(this);
+        titleGroup.setOrientation(LinearLayout.VERTICAL);
+        titleGroup.setPadding(dp(4), 0, 0, 0);
+        header.addView(titleGroup, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView title = CourtChatTheme.text(this, "블랙홀 생성", 23,
+                CourtChatTheme.WHITE, true);
+        TextView subtitle = CourtChatTheme.text(this,
+                "우리의 이야기를 별빛 너머로", 12.5f,
+                CourtChatTheme.GOLD, false);
+        titleGroup.addView(title);
+        titleGroup.addView(subtitle);
+
+        View divider = new View(this);
+        divider.setBackground(CourtChatTheme.separator(this));
+        root.addView(divider, new LinearLayout.LayoutParams(match, dp(1)));
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setId(R.id.writeScroll);
+        scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(false);
+        root.addView(scroll, new LinearLayout.LayoutParams(match, 0, 1f));
+        LinearLayout body = new LinearLayout(this);
+        body.setId(R.id.writeContent);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(24), dp(27), dp(24), dp(38));
+        scroll.addView(body, new ScrollView.LayoutParams(match, -2));
+
+        TextView symbol = CourtChatTheme.centeredText(this, "✦", 37,
+                CourtChatTheme.GOLD, false);
+        symbol.setShadowLayer(dp(12), 0f, 0f, 0x668E78E9);
+        body.addView(symbol, new LinearLayout.LayoutParams(match, dp(53)));
+        TextView heroTitle = CourtChatTheme.centeredText(this,
+                "우리의 이야기를 들려주세요", 21,
+                CourtChatTheme.WHITE, true);
+        LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(match, -2);
+        heroLp.topMargin = dp(10);
+        body.addView(heroTitle, heroLp);
+        TextView heroHint = CourtChatTheme.centeredText(this,
+                "서로 다른 마음도 이곳에서는 존중받아요.\n갈등 상황과 두 사람의 입장을 적어주세요.",
+                13.5f, CourtChatTheme.MUTED, false);
+        heroHint.setLineSpacing(dp(4), 1f);
+        LinearLayout.LayoutParams hintLp = new LinearLayout.LayoutParams(match, -2);
+        hintLp.topMargin = dp(13);
+        hintLp.bottomMargin = dp(32);
+        body.addView(heroHint, hintLp);
+
+        LinearLayout titleBlock = addInput(body, R.id.editTitle,
+                "재판 제목", "갈등을 한 문장으로 적어주세요", 58, 0,
+                CourtChatTheme.GOLD);
+        LinearLayout situationBlock = addInput(body, R.id.editSituation,
+                "갈등 상황", "어떤 일이 있었는지 자세히 알려주세요", 127, 19,
+                CourtChatTheme.GOLD);
+        LinearLayout myBlock = addInput(body, R.id.editMyPosition,
+                "A  나의 입장", "내가 느낀 점과 생각을 적어주세요", 111, 19,
+                CourtChatTheme.SKY);
+        LinearLayout otherBlock = addInput(body, R.id.editOtherPosition,
+                "B  상대방의 입장", "상대방의 입장을 적어주세요", 111, 19,
+                CourtChatTheme.PINK);
+
+        TextView guide = CourtChatTheme.centeredText(this,
+                "두 입장은 다른 은하계의 판사들에게 익명으로 공개됩니다.",
+                12, CourtChatTheme.MUTED, false);
+        LinearLayout.LayoutParams guideLp = new LinearLayout.LayoutParams(match, -2);
+        guideLp.topMargin = dp(4);
+        body.addView(guide, guideLp);
+
+        View footerDivider = new View(this);
+        footerDivider.setBackground(CourtChatTheme.separator(this));
+        root.addView(footerDivider, new LinearLayout.LayoutParams(match, dp(1)));
+        LinearLayout footer = new LinearLayout(this);
+        footer.setOrientation(LinearLayout.VERTICAL);
+        footer.setBackgroundColor(0xCC100C29);
+        footer.setPadding(dp(23), dp(12), dp(23), dp(17));
+        root.addView(footer, new LinearLayout.LayoutParams(match, -2));
+        TextView send = CourtChatTheme.centeredText(this,
+                "블랙홀 생성하기", 16, CourtChatTheme.WHITE, true);
+        send.setId(R.id.btnSend);
+        send.setClickable(true);
+        send.setBackground(CourtChatTheme.primaryButton(this));
+        footer.addView(send, new LinearLayout.LayoutParams(match, dp(57)));
+
+        setContentView(screen);
+        CourtChatTheme.enterSequential(root, back, title, subtitle, divider,
+                symbol, heroTitle, heroHint, titleBlock, situationBlock,
+                myBlock, otherBlock, guide, footer);
+    }
+
+    private LinearLayout addInput(LinearLayout parent, int id, String label,
+                                  String hint, int heightDp, int topMarginDp, int labelColor) {
+        LinearLayout group = new LinearLayout(this);
+        group.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams groupLp = new LinearLayout.LayoutParams(-1, -2);
+        groupLp.topMargin = dp(topMarginDp);
+        parent.addView(group, groupLp);
+
+        TextView caption = CourtChatTheme.text(this, label, 14,
+                labelColor, true);
+        LinearLayout.LayoutParams captionLp = new LinearLayout.LayoutParams(-1, -2);
+        captionLp.bottomMargin = dp(10);
+        group.addView(caption, captionLp);
+
+        EditText edit = new EditText(this);
+        edit.setId(id);
+        CourtChatTheme.styleInput(edit, hint, heightDp > 60);
+        group.addView(edit, new LinearLayout.LayoutParams(-1, dp(heightDp)));
+        return group;
+    }
+
+    private int dp(float size) {
+        return CourtChatTheme.dp(this, size);
     }
 
     private void send() {

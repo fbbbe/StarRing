@@ -17,7 +17,7 @@ import com.example.starring.R;
 
 /**
  * 재판장 화면 공용 UI 도우미 (화면 표시만 담당, 데이터/로직은 건드리지 않음).
- * - 상태 배지: 진행 중 / 마감 임박 / 마감됨 / 화해 완료를 색으로 구분
+ * - 상태 배지: 진행 중 / 화해 완료를 색으로 구분
  * - 퍼센트 글자: "A" 작게 + "71%" 크게, A는 하늘색 / B는 분홍
  * - 투표 막대 채워지는 애니메이션, 화면 진입 시 페이드인
  */
@@ -28,31 +28,17 @@ final class CourtUi {
     private CourtUi() {
     }
 
-    /** 글 상태에 맞는 배지 (화해 완료 > 마감됨 > 마감 임박 > 진행 중) */
+    /** 무기한 진행 재판 상태: 진행 중 또는 화해 완료 */
     static void bindStatus(TextView badge, CourtPost post) {
-        int text;
-        int bg;
-        int color;
         if (post.isResolved()) {
-            text = R.string.court_status_resolved;
-            bg = R.drawable.court_badge_resolved;
-            color = R.color.court_status_resolved;
-        } else if (post.isExpired()) {
-            text = R.string.court_status_expired;
-            bg = R.drawable.court_badge_expired;
-            color = R.color.court_status_expired;
-        } else if (post.isUrgent()) {
-            text = R.string.court_status_urgent;
-            bg = R.drawable.court_badge_urgent;
-            color = R.color.court_status_urgent;
+            badge.setText(R.string.court_status_resolved);
+            badge.setBackgroundResource(R.drawable.court_badge_resolved);
+            badge.setTextColor(badge.getContext().getColor(R.color.court_status_resolved));
         } else {
-            text = R.string.court_status_ongoing;
-            bg = R.drawable.court_badge_ongoing;
-            color = R.color.court_status_ongoing;
+            badge.setText(R.string.court_status_ongoing);
+            badge.setBackgroundResource(R.drawable.court_badge_ongoing);
+            badge.setTextColor(badge.getContext().getColor(R.color.court_status_ongoing));
         }
-        badge.setText(text);
-        badge.setBackgroundResource(bg);
-        badge.setTextColor(badge.getContext().getColor(color));
     }
 
     /** "A 71%" → A는 작게, 숫자는 크게, 입장 색으로 */
