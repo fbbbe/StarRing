@@ -7,6 +7,8 @@ import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.os.Build;
+import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
@@ -69,6 +71,38 @@ public class GalaxyView extends View {
     // 애기별 이미지 5종
     private final Bitmap[] babyBitmaps = new Bitmap[5];
     private final Bitmap[] bigBitmaps = new Bitmap[5];
+
+    // [sh] 성능: 반짝임은 화면 근처 별 중 약 이만큼만 (나머지는 반짝임 범위의 가운데 투명도로 고정)
+    private static final int MAX_TWINKLE_STARS = 150;
+    // [sh] 성능: 애니메이션(반짝임·행성 둥둥) 다시 그리기 간격 → 최대 약 30fps
+    private static final long ANIM_FRAME_MS = 33L;
+    // [sh] 성능: 줌이 멈춘 뒤 고정 별 레이어를 다시 만들기까지 기다리는 시간 (연속 줌 중 디바운스)
+    private static final long ZOOM_SETTLE_MS = 150L;
+    // [sh] 성능: 레이어는 화면보다 상하좌우로 이 비율만큼 넓게 그려 둠 (드래그 여유)
+    private static final float LAYER_MARGIN = 0.25f;
+    // [sh] 성능: true = 레이어를 GPU 텍스처로 한 번 그려 둠 (드래그 시 GPU 비용 감소, 화면 약 2.25배 크기 텍스처)
+    private static final boolean USE_GPU_LAYER = true;
+
+    private boolean animTickPosted = false;
+    private final Runnable animTick = () -> {
+        animTickPosted = false;
+        invalidate();
+    };
+
+    // [sh] 성능: 고정 별 레이어 캐시 상태
+    private Object starLayer;          // API 29+ 하드웨어 가속일 때만 StarLayer (그 외엔 직접 그림)
+    private int starsVersion = 0;      // 별 목록이 바뀌면 증가
+    private int layerStarsVersion = -1;
+    private float layerZoom = -1f;
+    private float layerOffsetX;
+    private float layerOffsetY;
+    private int layerWidth;
+    private int layerHeight;
+    private float lastDrawZoom = -1f;
+    private long lastZoomChangeAt = 0L;
+    private boolean zoomSettlePosted = false;
+    private final ArrayList<Star> twinkleStars = new ArrayList<>();
+    private float twinkleFraction = 1f;
     private final Bitmap supernovaBitmap;
     private final Bitmap whiteDwarfBitmap;
 
@@ -217,15 +251,18 @@ public class GalaxyView extends View {
         final float size;
         final boolean big;
         final int imageIndex;
+        // [sh] 성능: 반짝일 별을 고르는 별마다 고정된 값 (0~1). 위치용 난수와 별개라 위치·모양은 그대로
+        final float twinkleKey;
 
         Star(float x, float y, float size,
-             boolean big, int imageIndex) {
+             boolean big, int imageIndex, float twinkleKey) {
 
             this.x = x;
             this.y = y;
             this.size = size;
             this.big = big;
             this.imageIndex = imageIndex;
+            this.twinkleKey = twinkleKey;
         }
     }
 
@@ -452,6 +489,8 @@ public class GalaxyView extends View {
             stars.add(createStar(i, true));
         }
 
+        starsVersion++; // [sh] 성능: 고정 별 레이어 다시 만들기
+
         limitCamera();
         invalidate();
     }
@@ -512,7 +551,10 @@ public class GalaxyView extends View {
         // 애기별과 큰 별 모두 5개 이미지 중 하나 선택
         int imageIndex = random.nextInt(5);
 
-        return new Star(x, y, size, big, imageIndex);
+        // [sh] 성능: 위치를 만든 random과 별도 시드 → 기존 위치·크기·그림은 그대로
+        float twinkleKey = new Random(seed * 31L + 17L).nextFloat();
+
+        return new Star(x, y, size, big, imageIndex, twinkleKey);
     }
 
     // -----------------------------------
@@ -896,19 +938,16 @@ public class GalaxyView extends View {
 
         canvas.restore();
 
-        // 행성이 떠다니도록 계속 다시 그림 (행성이 있을 때만)
-        if (!visiblePlanets.isEmpty()) {
-            postInvalidateDelayed(33L);
-        }
-
-        // 별 반짝임 + 행성 떠다니는 애니메이션
-        if (!stars.isEmpty() || !visiblePlanets.isEmpty()) {
-            postInvalidateDelayed(50L);
-        }
-
         // 흔들리는 동안은 부드럽게 보이도록 프레임마다 다시 그림
         if (blackholeEffect.isShaking()) {
             postInvalidateOnAnimation();
+        } else if ((!twinkleStars.isEmpty() || !visiblePlanets.isEmpty())
+                && !animTickPosted) {
+            // [sh] 성능: 별 반짝임 + 행성 둥둥 → 다시 그리기 예약은 하나만, 최대 약 30fps
+            // (예전엔 33ms·50ms 두 개를 매 프레임 걸어 가만히 있어도 예약이 겹침)
+            // postOnAnimationDelayed는 측정에서 가만히 있을 때 프레임 시작이 늦어져(100ms+) Handler 방식 사용
+            animTickPosted = true;
+            postDelayed(animTick, ANIM_FRAME_MS);
         }
     }
 
@@ -983,6 +1022,13 @@ public class GalaxyView extends View {
     @Override
     protected void onDetachedFromWindow() {
         blackholeEffect.setRunning(false);
+        // [sh] 성능: 화면에서 빠지면 고정 별 레이어(GPU 텍스처)를 놓아 주고, 다시 붙으면 새로 만듦
+        if (starLayer != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ((StarLayer) starLayer).release();
+        }
+        layerStarsVersion = -1;
+        removeCallbacks(animTick);
+        animTickPosted = false;
         super.onDetachedFromWindow();
     }
 
@@ -992,57 +1038,162 @@ public class GalaxyView extends View {
         blackholeEffect.setRunning(visibility == View.VISIBLE && isAttachedToWindow());
     }
 
+    // [sh] 성능: 별 그리기
+    //  - 반짝이지 않는 별(대부분)은 고정 별 레이어(RenderNode)에 한 번 그려 두고, 드래그 땐 이동만
+    //  - 반짝이는 별(화면 근처 약 MAX_TWINKLE_STARS개, 별마다 고정)만 매 프레임 그림
+    //  - 레이어를 못 쓰는 경우(API 28 이하·소프트웨어 Canvas)와 핀치 줌 중에는 직접 그림
+    //  별 위치·크기·그림·반짝임 공식은 예전과 같음
     private void drawStars(Canvas canvas) {
 
-        float centerX = getWidth() / 2f;
-        float centerY = getHeight() / 2f;
-        float starSizeZoom = (float) Math.pow(zoom, STAR_ZOOM_POWER);
+        if (stars.isEmpty() || getWidth() == 0 || getHeight() == 0) {
+            twinkleStars.clear();
+            return;
+        }
+
+        long now = SystemClock.uptimeMillis();
+        if (zoom != lastDrawZoom) {
+            lastDrawZoom = zoom;
+            lastZoomChangeAt = now;
+        }
+
+        boolean useLayer = canvas.isHardwareAccelerated()
+                && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q;
+
+        if (!useLayer) {
+            // 레이어 없이: 반짝일 별 선정만 화면 기준으로 갱신하고 전부 직접 그림
+            if (layerStarsVersion != starsVersion || layerZoom != zoom) {
+                chooseTwinkleStars(zoom, offsetX, offsetY, 0f, 0f);
+                layerStarsVersion = starsVersion;
+                layerZoom = zoom;
+            }
+            drawStaticStarsDirect(canvas);
+            drawTwinkleStars(canvas, now);
+            return;
+        }
+
+        if (starLayer == null) {
+            starLayer = new StarLayer();
+        }
+
+        // 핀치 줌 중(줌이 바뀐 지 ZOOM_SETTLE_MS 안): 레이어를 매번 새로 만들지 않고 직접 그림.
+        // 줌이 멈추면 아래에서 새 줌으로 레이어를 다시 만듦
+        boolean zoomChanging = layerZoom >= 0f
+                && zoom != layerZoom
+                && now - lastZoomChangeAt < ZOOM_SETTLE_MS;
+
+        if (zoomChanging) {
+            if (!zoomSettlePosted) {
+                zoomSettlePosted = true;
+                postDelayed(() -> {
+                    zoomSettlePosted = false;
+                    invalidate();
+                }, ZOOM_SETTLE_MS);
+            }
+            drawStaticStarsDirect(canvas);
+            drawTwinkleStars(canvas, now);
+            return;
+        }
+
+        float marginX = getWidth() * LAYER_MARGIN;
+        float marginY = getHeight() * LAYER_MARGIN;
+
+        boolean rebuild = layerStarsVersion != starsVersion
+                || layerZoom != zoom
+                || layerWidth != getWidth()
+                || layerHeight != getHeight()
+                || Math.abs(offsetX - layerOffsetX) > marginX
+                || Math.abs(offsetY - layerOffsetY) > marginY;
+
+        if (rebuild) {
+            layerZoom = zoom;
+            layerOffsetX = offsetX;
+            layerOffsetY = offsetY;
+            layerWidth = getWidth();
+            layerHeight = getHeight();
+            layerStarsVersion = starsVersion;
+            chooseTwinkleStars(zoom, offsetX, offsetY, marginX, marginY);
+            ((StarLayer) starLayer).record(this, marginX, marginY);
+        }
+
+        canvas.save();
+        canvas.translate(offsetX - layerOffsetX - marginX,
+                offsetY - layerOffsetY - marginY);
+        ((StarLayer) starLayer).draw(canvas);
+        canvas.restore();
+
+        drawTwinkleStars(canvas, now);
+    }
+
+    /**
+     * [sh] 성능: 화면(+여유) 근처 별 수를 세서 반짝일 비율을 정함 (근처 별이 MAX_TWINKLE_STARS 이하면 전부 반짝임).
+     * 어느 별이 반짝일지는 별마다 고정값(twinkleKey)으로 정해서 프레임마다 바뀌지 않음.
+     */
+    private void chooseTwinkleStars(float z, float ox, float oy, float marginX, float marginY) {
+        float centerX = getWidth() / 2f + ox;
+        float centerY = getHeight() / 2f + oy;
+        float sizeZoom = (float) Math.pow(z, STAR_ZOOM_POWER);
+        int near = 0;
+        for (Star star : stars) {
+            float x = centerX + star.x * density * z;
+            float y = centerY + star.y * density * z;
+            float half = star.size * density * sizeZoom / 2f;
+            if (x + half >= -marginX && x - half <= getWidth() + marginX
+                    && y + half >= -marginY && y - half <= getHeight() + marginY) {
+                near++;
+            }
+        }
+        twinkleFraction = near <= MAX_TWINKLE_STARS
+                ? 1.01f : MAX_TWINKLE_STARS / (float) near;
+        twinkleStars.clear();
+        for (Star star : stars) {
+            if (star.twinkleKey < twinkleFraction) {
+                twinkleStars.add(star);
+            }
+        }
+    }
+
+    /** [sh] 성능: 고정 별(반짝이지 않는 별)을 현재 카메라로 직접 그림 */
+    private void drawStaticStarsDirect(Canvas canvas) {
+        float centerX = getWidth() / 2f + offsetX;
+        float centerY = getHeight() / 2f + offsetY;
+        float sizeZoom = (float) Math.pow(zoom, STAR_ZOOM_POWER);
+        for (Star star : stars) {
+            if (star.twinkleKey < twinkleFraction) {
+                continue;
+            }
+            drawOneStar(canvas, star,
+                    centerX + star.x * density * zoom,
+                    centerY + star.y * density * zoom,
+                    sizeZoom, staticAlpha(star), 0f, 0f);
+        }
+    }
+
+    /** [sh] 성능: 레이어용 — 레이어 좌표(화면 + 상하좌우 여유)로 고정 별을 그림 */
+    private void drawStaticStarsForLayer(Canvas canvas, float marginX, float marginY) {
+        float centerX = getWidth() / 2f + layerOffsetX + marginX;
+        float centerY = getHeight() / 2f + layerOffsetY + marginY;
+        float sizeZoom = (float) Math.pow(layerZoom, STAR_ZOOM_POWER);
+        for (Star star : stars) {
+            if (star.twinkleKey < twinkleFraction) {
+                continue;
+            }
+            drawOneStar(canvas, star,
+                    centerX + star.x * density * layerZoom,
+                    centerY + star.y * density * layerZoom,
+                    sizeZoom, staticAlpha(star), marginX, marginY);
+        }
+    }
+
+    /** [sh] 성능: 반짝이는 별만 현재 시각 기준으로 그림 (반짝임 공식은 예전과 같음) */
+    private void drawTwinkleStars(Canvas canvas, long nowMs) {
+        float centerX = getWidth() / 2f + offsetX;
+        float centerY = getHeight() / 2f + offsetY;
+        float sizeZoom = (float) Math.pow(zoom, STAR_ZOOM_POWER);
 
         // 별 반짝임 애니메이션 시간
-        float time = android.os.SystemClock.uptimeMillis() / 1000f;
+        float time = nowMs / 1000f;
 
-        for (Star star : stars) {
-
-            float x = centerX + offsetX
-                    + star.x * density * zoom;
-
-            float y = centerY + offsetY
-                    + star.y * density * zoom;
-
-
-
-            Bitmap bitmap = star.big
-                    ? bigBitmaps[star.imageIndex]
-                    : babyBitmaps[star.imageIndex];
-
-            if (bitmap == null) {
-                continue;
-            }
-
-// 원본 PNG 비율 유지
-            float width = star.size * density * starSizeZoom;
-            float height = width * bitmap.getHeight()
-                    / (float) bitmap.getWidth();
-
-            float halfW = width / 2f;
-            float halfH = height / 2f;
-
-// 화면 밖에 있는 별은 그리지 않음
-            if (x + halfW < 0 ||
-                    x - halfW > getWidth() ||
-                    y + halfH < 0 ||
-                    y - halfH > getHeight()) {
-                continue;
-            }
-
-
-// 이미지 원본 비율대로 그릴 영역 설정
-            drawRect.set(
-                    x - halfW,
-                    y - halfH,
-                    x + halfW,
-                    y + halfH
-            );
+        for (Star star : twinkleStars) {
 
             // 별마다 다른 시작 위치와 반짝임 속도
             float phase = star.x * 0.037f + star.y * 0.061f;
@@ -1051,21 +1202,93 @@ public class GalaxyView extends View {
                     Math.abs(star.x * 0.013f + star.y * 0.017f) % 0.9f
             );
 
-// -1 ~ 1 사이에서 부드럽게 변화
+            // -1 ~ 1 사이에서 부드럽게 변화
             float twinkle = (float) Math.sin(time * speed + phase);
 
-// 애기별은 조금 더 반짝이고, 큰 별은 은은하게
+            // 애기별은 조금 더 반짝이고, 큰 별은 은은하게
             float minAlpha = star.big ? 0.6f : 0.5f;
 
             float alpha = minAlpha
                     + (1f - minAlpha) * (twinkle + 1f) / 2f;
 
-// 투명도 적용
-            starPaint.setAlpha((int) (alpha * 255f));
+            drawOneStar(canvas, star,
+                    centerX + star.x * density * zoom,
+                    centerY + star.y * density * zoom,
+                    sizeZoom, alpha, 0f, 0f);
+        }
+    }
 
-            canvas.drawBitmap(
-                    bitmap, null, drawRect, starPaint
-            );
+    /** [sh] 성능: 반짝이지 않는 별의 고정 투명도 = 반짝임 범위의 가운데 (애기별 0.75, 큰 별 0.8) */
+    private static float staticAlpha(Star star) {
+        float minAlpha = star.big ? 0.6f : 0.5f;
+        return (minAlpha + 1f) / 2f;
+    }
+
+    /** [sh] 성능: 별 하나 그리기 (화면/레이어 밖이면 생략). 크기·비율 계산은 예전과 같음 */
+    private void drawOneStar(Canvas canvas, Star star, float x, float y,
+                             float sizeZoom, float alpha, float marginX, float marginY) {
+
+        Bitmap bitmap = star.big
+                ? bigBitmaps[star.imageIndex]
+                : babyBitmaps[star.imageIndex];
+
+        if (bitmap == null) {
+            return;
+        }
+
+        // 원본 PNG 비율 유지
+        float width = star.size * density * sizeZoom;
+        float height = width * bitmap.getHeight()
+                / (float) bitmap.getWidth();
+
+        float halfW = width / 2f;
+        float halfH = height / 2f;
+
+        // 화면(레이어) 밖에 있는 별은 그리지 않음
+        if (x + halfW < 0 ||
+                x - halfW > getWidth() + marginX * 2f ||
+                y + halfH < 0 ||
+                y - halfH > getHeight() + marginY * 2f) {
+            return;
+        }
+
+        drawRect.set(x - halfW, y - halfH, x + halfW, y + halfH);
+
+        starPaint.setAlpha((int) (alpha * 255f));
+        canvas.drawBitmap(bitmap, null, drawRect, starPaint);
+    }
+
+    /**
+     * [sh] 성능: 고정 별 레이어 (API 29+). 고정 별을 RenderNode에 한 번 기록하고,
+     * USE_GPU_LAYER면 GPU 텍스처로 한 번 그려 둬서 드래그 땐 이동만 함.
+     */
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.Q)
+    private static final class StarLayer {
+        private final android.graphics.RenderNode node =
+                new android.graphics.RenderNode("galaxyStars");
+
+        StarLayer() {
+            node.setUseCompositingLayer(USE_GPU_LAYER, null);
+        }
+
+        void record(GalaxyView view, float marginX, float marginY) {
+            int w = Math.round(view.getWidth() + marginX * 2f);
+            int h = Math.round(view.getHeight() + marginY * 2f);
+            node.setPosition(0, 0, w, h);
+            android.graphics.RecordingCanvas c = node.beginRecording(w, h);
+            try {
+                view.drawStaticStarsForLayer(c, marginX, marginY);
+            } finally {
+                node.endRecording();
+            }
+        }
+
+        void draw(Canvas canvas) {
+            canvas.drawRenderNode(node);
+        }
+
+        void release() {
+            node.discardDisplayList();
         }
     }
 
