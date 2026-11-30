@@ -638,8 +638,8 @@ public class GalaxyActivity extends Activity {
                 - solarMenu.getX();
         float centerY = btnSun.getY() + btnSun.getHeight() / 2f
                 - solarMenu.getY();
-        solarMenu.setSunCenterFromLeft(Math.round(centerX));
-        solarMenu.setSunCenterFromBottom(
+        // [sh] 끊김: 애니메이션 매 프레임 불리므로 값이 바뀔 때만, requestLayout 없이 반영 (SolarOrbitMenuView.setSunCenter)
+        solarMenu.setSunCenter(Math.round(centerX),
                 Math.round(solarMenu.getHeight() - centerY));
     }
 

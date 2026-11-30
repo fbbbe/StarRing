@@ -74,20 +74,12 @@ public class GalaxyView extends View {
 
     // [sh] 성능: 반짝임은 화면 근처 별 중 약 이만큼만 (나머지는 반짝임 범위의 가운데 투명도로 고정)
     private static final int MAX_TWINKLE_STARS = 150;
-    // [sh] 성능: 애니메이션(반짝임·행성 둥둥) 다시 그리기 간격 → 최대 약 30fps
-    private static final long ANIM_FRAME_MS = 33L;
     // [sh] 성능: 줌이 멈춘 뒤 고정 별 레이어를 다시 만들기까지 기다리는 시간 (연속 줌 중 디바운스)
     private static final long ZOOM_SETTLE_MS = 150L;
     // [sh] 성능: 레이어는 화면보다 상하좌우로 이 비율만큼 넓게 그려 둠 (드래그 여유)
     private static final float LAYER_MARGIN = 0.25f;
     // [sh] 성능: true = 레이어를 GPU 텍스처로 한 번 그려 둠 (드래그 시 GPU 비용 감소, 화면 약 2.25배 크기 텍스처)
     private static final boolean USE_GPU_LAYER = true;
-
-    private boolean animTickPosted = false;
-    private final Runnable animTick = () -> {
-        animTickPosted = false;
-        invalidate();
-    };
 
     // [sh] 성능: 고정 별 레이어 캐시 상태
     private Object starLayer;          // API 29+ 하드웨어 가속일 때만 StarLayer (그 외엔 직접 그림)
@@ -971,12 +963,14 @@ public class GalaxyView extends View {
         if (blackholeEffect.isShaking()) {
             postInvalidateOnAnimation();
         } else if ((!twinkleStars.isEmpty() || !visiblePlanets.isEmpty())
-                && !animTickPosted) {
-            // [sh] 성능: 별 반짝임 + 행성 둥둥 → 다시 그리기 예약은 하나만, 최대 약 30fps
-            // (예전엔 33ms·50ms 두 개를 매 프레임 걸어 가만히 있어도 예약이 겹침)
-            // postOnAnimationDelayed는 측정에서 가만히 있을 때 프레임 시작이 늦어져(100ms+) Handler 방식 사용
-            animTickPosted = true;
-            postDelayed(animTick, ANIM_FRAME_MS);
+                && getWindowVisibility() == View.VISIBLE
+                && isShown()) {
+            // [sh] 성능·끊김: 별 반짝임 + 행성 둥둥 → 보이는 동안 vsync에 맞춰 매 프레임(60fps) 다시 그림.
+            // 고정 별은 레이어라 다시 그리지 않고 반짝이는 별·천체만 그림.
+            // (예전엔 33ms·50ms Handler 예약 두 개 → 30/20fps로 끊겨 보임.
+            //  postOnAnimationDelayed는 가만히 있을 때 프레임 시작이 100ms+ 늦어져서 쓰지 않음)
+            // 화면이 꺼지거나 다른 화면으로 가면 onDraw가 안 불리므로 루프도 멈춤 → 다시 보이면 onWindowVisibilityChanged에서 재시작
+            postInvalidateOnAnimation();
         }
     }
 
@@ -1056,8 +1050,6 @@ public class GalaxyView extends View {
             ((StarLayer) starLayer).release();
         }
         layerStarsVersion = -1;
-        removeCallbacks(animTick);
-        animTickPosted = false;
         super.onDetachedFromWindow();
     }
 
@@ -1065,6 +1057,10 @@ public class GalaxyView extends View {
     protected void onWindowVisibilityChanged(int visibility) {
         super.onWindowVisibilityChanged(visibility);
         blackholeEffect.setRunning(visibility == View.VISIBLE && isAttachedToWindow());
+        // [sh] 끊김: 다시 보이면 애니메이션 루프 재시작 (안 보이는 동안은 onDraw가 안 불려 자동으로 멈춤)
+        if (visibility == View.VISIBLE) {
+            invalidate();
+        }
     }
 
     // [sh] 성능: 별 그리기

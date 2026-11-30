@@ -559,9 +559,39 @@ public class SolarOrbitMenuView extends FrameLayout {
 
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
-        int w = r - l;
-        int h = b - t;
+        layoutItems(r - l, b - t);
+    }
 
+    /**
+     * [sh] 끊김: 태양 중심만 옮길 때 쓰는 빠른 경로.
+     * 값이 같으면 아무것도 안 함. 새 위치에서도 행성 크기 배율이 같으면 requestLayout(창 전체 측정·배치) 없이
+     * 행성 위치만 다시 놓고 invalidate. 배율이 달라지는 경우만 예전처럼 requestLayout (크기가 바뀌어야 하므로).
+     * 결과 배치는 setSunCenterFromLeft/Bottom + requestLayout과 같음.
+     */
+    public void setSunCenter(int fromLeftPx, int fromBottomPx) {
+        if (fromLeftPx == sunFromLeftPx && fromBottomPx == sunFromBottomPx) {
+            return;
+        }
+        sunFromLeftPx = fromLeftPx;
+        sunFromBottomPx = fromBottomPx;
+
+        int w = getWidth();
+        int h = getHeight();
+        if (w == 0 || h == 0 || itemViews.isEmpty() || isLayoutRequested()) {
+            requestLayout();
+            return;
+        }
+        float multiplier = fitMultiplier(w, h);
+        if (multiplier != sizeMultiplier) {
+            requestLayout();
+            return;
+        }
+        layoutItems(w, h);
+        invalidate();
+    }
+
+    /** onLayout 본문 (태양 중심 기준으로 행성 배치 + 효과 계산) */
+    private void layoutItems(int w, int h) {
         computePositions(w, h, sizeMultiplier);
 
         for (int i = 0; i < itemViews.size(); i++) {
