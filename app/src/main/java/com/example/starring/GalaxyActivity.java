@@ -93,14 +93,14 @@ public class GalaxyActivity extends Activity {
 
     // 메뉴 역할 (화면에는 안 보이고 접근성 설명에만 사용)
     private static final String[] MENU_ACTIONS = {
-            "블랙홀 생성",       // 수성
-            "우주 재판장",       // 금성
-            "행성 생성",         // 지구
+            "탈퇴/연결 끊기",       // 수성
+            "로그아웃",       // 금성
+            "은하계 이름 변경",         // 지구
             "행성 둘러보기",     // 화성
             "커플 채팅",         // 목성
-            "은하계 이름 변경",  // 토성
-            "로그아웃",          // 천왕성
-            "탈퇴/연결 끊기"     // 해왕성
+            "행성 생성",  // 토성
+            "우주 재판장",          // 천왕성
+            "블랙홀 생성"     // 해왕성
     };
 
     private static final int[] MENU_IMAGES = {
@@ -703,31 +703,26 @@ public class GalaxyActivity extends Activity {
         switch (index) {
 
             case 0:
-                // 수성 - 블랙홀 생성
+                // 수성 - 블랙홀 탈퇴/연결 끊기 (은하계 소멸)
                 startActivity(
                         new Intent(
                                 this,
-                                CourtWriteActivity.class
+                                GalaxyDestroyActivity.class
                         )
                 );
                 break;
 
             case 1:
-                // 금성 - 우주 재판장
-                startActivity(
-                        new Intent(
-                                this,
-                                CourtMainActivity.class
-                        )
-                );
+                // 금성 - 로그아웃
+                confirmLogout();
                 break;
 
             case 2:
-                // 지구 - 행성 생성
+                // 지구 - 은하계 이름 변경
                 startActivity(
                         new Intent(
                                 this,
-                                PlanetCreateActivity.class
+                                GalaxyRenameActivity.class
                         )
                 );
                 break;
@@ -748,26 +743,31 @@ public class GalaxyActivity extends Activity {
                 break;
 
             case 5:
-                // 토성 - 은하계 이름 변경
+                // 토성 - 행성 생성
                 startActivity(
                         new Intent(
                                 this,
-                                GalaxyRenameActivity.class
+                                PlanetCreateActivity.class
                         )
                 );
                 break;
 
             case 6:
-                // 천왕성 - 로그아웃
-                confirmLogout();
-                break;
-
-            case 7:
-                // 해왕성 - 탈퇴/연결 끊기 (은하계 소멸)
+                // 천왕성 - 우주 재판장
                 startActivity(
                         new Intent(
                                 this,
-                                GalaxyDestroyActivity.class
+                                CourtMainActivity.class
+                        )
+                );
+                break;
+
+            case 7:
+                // 해왕성 -블랙홀 생성
+                startActivity(
+                        new Intent(
+                                this,
+                                CourtWriteActivity.class
                         )
                 );
                 break;

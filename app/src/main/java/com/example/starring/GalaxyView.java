@@ -51,6 +51,10 @@ public class GalaxyView extends View {
     private final Paint imagePaint = new Paint(
             Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG
     );
+    // 애기별과 큰 별의 반짝임 전용 Paint
+    private final Paint starPaint = new Paint(
+            Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG
+    );
 
     // 행성이 둥둥 떠 있는 정도: 위아래 폭(dp), 한 번 오르내리는 시간(ms)
     private static final float PLANET_FLOAT_DP = 5f;
@@ -62,8 +66,9 @@ public class GalaxyView extends View {
     private final float density;
 
     // 이미지
-    private final Bitmap babyBitmap;
-    private final Bitmap bigBitmap;
+    // 애기별 이미지 5종
+    private final Bitmap[] babyBitmaps = new Bitmap[5];
+    private final Bitmap[] bigBitmaps = new Bitmap[5];
     private final Bitmap supernovaBitmap;
     private final Bitmap whiteDwarfBitmap;
 
@@ -211,12 +216,16 @@ public class GalaxyView extends View {
         final float y;
         final float size;
         final boolean big;
+        final int imageIndex;
 
-        Star(float x, float y, float size, boolean big) {
+        Star(float x, float y, float size,
+             boolean big, int imageIndex) {
+
             this.x = x;
             this.y = y;
             this.size = size;
             this.big = big;
+            this.imageIndex = imageIndex;
         }
     }
 
@@ -300,13 +309,35 @@ public class GalaxyView extends View {
 
         inertiaScroller = new OverScroller(context);
 
-        babyBitmap = BitmapFactory.decodeResource(
-                getResources(), R.drawable.star_baby
-        );
+        int[] babyResources = {
+                R.drawable.star_baby1,
+                R.drawable.star_baby2,
+                R.drawable.star_baby3,
+                R.drawable.star_baby4,
+                R.drawable.star_baby5
+        };
 
-        bigBitmap = BitmapFactory.decodeResource(
-                getResources(), R.drawable.star_big
-        );
+        for (int i = 0; i < babyBitmaps.length; i++) {
+            babyBitmaps[i] = BitmapFactory.decodeResource(
+                    getResources(),
+                    babyResources[i]
+            );
+        }
+
+        int[] bigResources = {
+                R.drawable.star_big1,
+                R.drawable.star_big2,
+                R.drawable.star_big3,
+                R.drawable.star_big4,
+                R.drawable.star_big5
+        };
+
+        for (int i = 0; i < bigBitmaps.length; i++) {
+            bigBitmaps[i] = BitmapFactory.decodeResource(
+                    getResources(),
+                    bigResources[i]
+            );
+        }
 
         supernovaBitmap = BitmapFactory.decodeResource(
                 getResources(), R.drawable.star_supernova
@@ -475,10 +506,13 @@ public class GalaxyView extends View {
         }
 
         float size = big
-                ? 13f + random.nextFloat() * 20f
-                : 5f + random.nextFloat() * 50f;
+                ? 60f + random.nextFloat() * 62f
+                : 41f + random.nextFloat() * 42f;
 
-        return new Star(x, y, size, big);
+        // 애기별과 큰 별 모두 5개 이미지 중 하나 선택
+        int imageIndex = random.nextInt(5);
+
+        return new Star(x, y, size, big, imageIndex);
     }
 
     // -----------------------------------
@@ -867,6 +901,11 @@ public class GalaxyView extends View {
             postInvalidateDelayed(33L);
         }
 
+        // 별 반짝임 + 행성 떠다니는 애니메이션
+        if (!stars.isEmpty() || !visiblePlanets.isEmpty()) {
+            postInvalidateDelayed(50L);
+        }
+
         // 흔들리는 동안은 부드럽게 보이도록 프레임마다 다시 그림
         if (blackholeEffect.isShaking()) {
             postInvalidateOnAnimation();
@@ -959,6 +998,9 @@ public class GalaxyView extends View {
         float centerY = getHeight() / 2f;
         float starSizeZoom = (float) Math.pow(zoom, STAR_ZOOM_POWER);
 
+        // 별 반짝임 애니메이션 시간
+        float time = android.os.SystemClock.uptimeMillis() / 1000f;
+
         for (Star star : stars) {
 
             float x = centerX + offsetX
@@ -969,33 +1011,60 @@ public class GalaxyView extends View {
 
 
 
-            // 애기별/큰 별은 위치는 원래대로, 표시 크기만 약하게 줌 적용.
-            float size = star.size * density * starSizeZoom;
-            float half = size / 2f;
-
-            if (x + half < 0 ||
-                    x - half > getWidth() ||
-                    y + half < 0 ||
-                    y - half > getHeight()) {
-                continue;
-            }
-
             Bitmap bitmap = star.big
-                    ? bigBitmap : babyBitmap;
+                    ? bigBitmaps[star.imageIndex]
+                    : babyBitmaps[star.imageIndex];
 
             if (bitmap == null) {
                 continue;
             }
 
+// 원본 PNG 비율 유지
+            float width = star.size * density * starSizeZoom;
+            float height = width * bitmap.getHeight()
+                    / (float) bitmap.getWidth();
+
+            float halfW = width / 2f;
+            float halfH = height / 2f;
+
+// 화면 밖에 있는 별은 그리지 않음
+            if (x + halfW < 0 ||
+                    x - halfW > getWidth() ||
+                    y + halfH < 0 ||
+                    y - halfH > getHeight()) {
+                continue;
+            }
+
+
+// 이미지 원본 비율대로 그릴 영역 설정
             drawRect.set(
-                    x - half,
-                    y - half,
-                    x + half,
-                    y + half
+                    x - halfW,
+                    y - halfH,
+                    x + halfW,
+                    y + halfH
             );
 
+            // 별마다 다른 시작 위치와 반짝임 속도
+            float phase = star.x * 0.037f + star.y * 0.061f;
+
+            float speed = 0.8f + (
+                    Math.abs(star.x * 0.013f + star.y * 0.017f) % 0.9f
+            );
+
+// -1 ~ 1 사이에서 부드럽게 변화
+            float twinkle = (float) Math.sin(time * speed + phase);
+
+// 애기별은 조금 더 반짝이고, 큰 별은 은은하게
+            float minAlpha = star.big ? 0.6f : 0.5f;
+
+            float alpha = minAlpha
+                    + (1f - minAlpha) * (twinkle + 1f) / 2f;
+
+// 투명도 적용
+            starPaint.setAlpha((int) (alpha * 255f));
+
             canvas.drawBitmap(
-                    bitmap, null, drawRect, imagePaint
+                    bitmap, null, drawRect, starPaint
             );
         }
     }
