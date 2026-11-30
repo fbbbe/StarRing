@@ -114,21 +114,7 @@ public class GalaxyDestroyActivity extends Activity {
 
         body.addView(description);
 
-        TextView warning = createText(
-                "※ 현재 단계는 연동 해제 기능입니다.\n"
-                        + "기존 기록의 영구 삭제는 별도 서버 정리가 필요합니다.",
-                13,
-                0xFFFFADAD,
-                false
-        );
-
-        warning.setGravity(Gravity.CENTER);
-        warning.setPadding(
-                0, dp(30), 0, dp(28)
-        );
-
-        body.addView(warning);
-
+        // [sh] 경고 문구("※ 현재 단계는 연동 해제 기능입니다...") 삭제 → 설명과 안내 문구 사이 여백은 guide 위쪽으로
         TextView guide = createText(
                 "계속하려면 아래 문구를 정확하게 입력하세요.",
                 15,
@@ -136,6 +122,7 @@ public class GalaxyDestroyActivity extends Activity {
                 true
         );
         guide.setGravity(Gravity.CENTER);
+        guide.setPadding(0, dp(32), 0, 0);
 
         body.addView(guide);
 
