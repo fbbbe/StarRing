@@ -19,7 +19,6 @@ public class CourtPost {
     public int votesA;
     public int votesB;
     public long createdAt;
-    public long deadlineAt;
     public long resolvedAt;      // 화해한 시각 (0 = 아직 화해 전)
     public boolean mine;         // 내가 만든 블랙홀인지 (화해는 만든 사람만)
     public String myLesson;      // 내가 쓴 배운점 (null = 아직 안 씀)
@@ -34,7 +33,7 @@ public class CourtPost {
 
     public CourtPost(String id, String title, String situation,
                      String positionA, String positionB, String galaxyName,
-                     int votesA, int votesB, long createdAt, long deadlineAt) {
+                     int votesA, int votesB, long createdAt) {
         this.id = id;
         this.title = title;
         this.situation = situation;
@@ -44,7 +43,6 @@ public class CourtPost {
         this.votesA = votesA;
         this.votesB = votesB;
         this.createdAt = createdAt;
-        this.deadlineAt = deadlineAt;
     }
 
     public int totalVotes() {
@@ -64,13 +62,10 @@ public class CourtPost {
         return 100 - percentA();
     }
 
-    public long remainingMillis() {
-        return deadlineAt - System.currentTimeMillis();
-    }
-
-    // 시간이 지났거나 화해로 해결된 글은 투표가 닫힘
+    // 무기한 진행: 화해 완료 여부만 투표 종료 조건이다.
+    // 기존 화면 코드와의 호환을 위해 함수명은 유지한다.
     public boolean isExpired() {
-        return isResolved() || remainingMillis() <= 0;
+        return isResolved();
     }
 
     public boolean isResolved() {
@@ -91,27 +86,5 @@ public class CourtPost {
                 System.currentTimeMillis(), availableStars);
     }
 
-    // 마감 1시간 미만 -> 긴박 모드(붉은 깜빡임)
-    public boolean isUrgent() {
-        long left = remainingMillis();
-        return left > 0 && left < 3600000L;
-    }
-
-    // "05:00:00" 형태 (시간은 99를 넘어도 그대로 표시)
-    public String remainingClock() {
-        long left = Math.max(0, remainingMillis());
-        long totalSec = left / 1000L;
-        long h = totalSec / 3600;
-        long m = (totalSec / 60) % 60;
-        long s = totalSec % 60;
-        return String.format(java.util.Locale.US, "%02d:%02d:%02d", h, m, s);
-    }
-
-    // 목록/투표 화면 공용 문구
-    public String remainingText() {
-        if (isExpired()) {
-            return "마감됨";
-        }
-        return "남은 시간 " + remainingClock();
-    }
+    // 마감 시각을 계산하거나 남은 시간을 표시하지 않는다.
 }

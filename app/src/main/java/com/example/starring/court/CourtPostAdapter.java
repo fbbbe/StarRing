@@ -26,9 +26,6 @@ public class CourtPostAdapter extends RecyclerView.Adapter<CourtPostAdapter.Hold
         void onPostClick(CourtPost post);
     }
 
-    private static final String PAYLOAD_TICK = "tick";
-    private static final int COLOR_URGENT = 0xFFFF6B6B;
-    private static final int COLOR_EXPIRED = 0xFF8E8AA8;
     /** [sh] 카드 퍼센트 숫자 크기 (sp) */
     private static final int PERCENT_SP = 20;
 
@@ -47,53 +44,12 @@ public class CourtPostAdapter extends RecyclerView.Adapter<CourtPostAdapter.Hold
         notifyDataSetChanged();
     }
 
-    /** 1초마다 호출: 남은 시간 글자만 다시 그림 (카드 전체를 다시 만들지 않음) */
-    public void tick() {
-        if (!items.isEmpty()) {
-            notifyItemRangeChanged(0, items.size(), PAYLOAD_TICK);
-        }
-    }
-
-    /**
-     * 남은 시간 표시 공용 함수 (목록 / 투표 화면이 똑같이 사용)
-     * - 평소: 기본 색
-     * - 마감 1시간 미만: 붉은색 + 1초마다 깜빡
-     * - 마감 후: 회색 "마감됨"
-     */
-    public static void bindRemaining(TextView view, CourtPost post, int normalColor) {
-        view.setText(post.remainingText());
-        if (post.isExpired()) {
-            view.setTextColor(COLOR_EXPIRED);
-            view.setAlpha(1f);
-        } else if (post.isUrgent()) {
-            view.setTextColor(COLOR_URGENT);
-            long sec = System.currentTimeMillis() / 1000L;
-            view.setAlpha(sec % 2 == 0 ? 1f : 0.45f);
-        } else {
-            view.setTextColor(normalColor);
-            view.setAlpha(1f);
-        }
-    }
-
     @NonNull
     @Override
     public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         View view = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.item_court_post, parent, false);
         return new Holder(view);
-    }
-
-    @Override
-    public void onBindViewHolder(@NonNull Holder holder, int position, @NonNull List<Object> payloads) {
-        if (!payloads.isEmpty()) {
-            // 시간만 갱신 (마감되는 순간 카드도 바로 어두워지도록 같이 처리)
-            CourtPost current = items.get(position);
-            bindRemaining(holder.remaining, current, holder.normalColor);
-            CourtUi.bindStatus(holder.status, current); // [sh] 마감 임박/마감됨 배지도 같이 갱신
-            applyDim(holder, current.isExpired());
-            return;
-        }
-        super.onBindViewHolder(holder, position, payloads);
     }
 
     @Override
@@ -111,7 +67,8 @@ public class CourtPostAdapter extends RecyclerView.Adapter<CourtPostAdapter.Hold
         }
         holder.percentA.setText(CourtUi.percentText(holder.percentA, true, percent, PERCENT_SP));
         holder.percentB.setText(CourtUi.percentText(holder.percentB, false, post.percentB(), PERCENT_SP));
-        bindRemaining(holder.remaining, post, holder.normalColor);
+        // 기존 XML의 남은 시간 텍스트는 완전히 숨긴다.
+        if (holder.remaining != null) holder.remaining.setVisibility(View.GONE);
         CourtUi.bindStatus(holder.status, post);
         applyDim(holder, post.isExpired());
 
@@ -130,7 +87,7 @@ public class CourtPostAdapter extends RecyclerView.Adapter<CourtPostAdapter.Hold
         return items.size();
     }
 
-    // 마감된 글(시간이 지났거나 화해 완료): 카드 위에 반투명 검정 (투표 후 A/B 카드와 같은 느낌)
+    // 화해 완료된 재판만 어둡게 표시
     private void applyDim(Holder holder, boolean dim) {
         if (dim) {
             GradientDrawable shade = new GradientDrawable();
@@ -150,7 +107,6 @@ public class CourtPostAdapter extends RecyclerView.Adapter<CourtPostAdapter.Hold
         final TextView percentB;
         final TextView remaining;
         final TextView status;
-        final int normalColor;
         final Drawable defaultForeground;
 
         Holder(@NonNull View itemView) {
@@ -161,7 +117,6 @@ public class CourtPostAdapter extends RecyclerView.Adapter<CourtPostAdapter.Hold
             percentB = itemView.findViewById(R.id.textPercentB);
             remaining = itemView.findViewById(R.id.textRemaining);
             status = itemView.findViewById(R.id.textStatus);
-            normalColor = remaining.getCurrentTextColor();
             defaultForeground = itemView.getForeground();
         }
     }

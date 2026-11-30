@@ -3,8 +3,6 @@ package com.example.starring.court;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.View;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -23,9 +21,6 @@ public class CourtMyBlackholesActivity extends AppCompatActivity {
     private View textEmptyOngoing;
     private View textEmptyPast;
 
-    private final Handler handler =
-            new Handler(Looper.getMainLooper());
-
     // Firebase 데이터 변경 감지
     private final Runnable repositoryObserver =
             new Runnable() {
@@ -34,20 +29,6 @@ public class CourtMyBlackholesActivity extends AppCompatActivity {
                     refresh();
                 }
             };
-
-    // 1초마다 남은 시간 갱신
-    private final Runnable ticker = new Runnable() {
-
-        @Override
-        public void run() {
-
-            if (ongoingAdapter != null) {
-                ongoingAdapter.tick();
-            }
-
-            handler.postDelayed(this, 1000);
-        }
-    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -176,16 +157,12 @@ public class CourtMyBlackholesActivity extends AppCompatActivity {
 
         refresh();
 
-        handler.removeCallbacks(ticker);
-        handler.postDelayed(ticker, 1000);
     }
 
     @Override
     protected void onPause() {
 
         CourtRepository.removeObserver(repositoryObserver);
-
-        handler.removeCallbacks(ticker);
 
         super.onPause();
     }
