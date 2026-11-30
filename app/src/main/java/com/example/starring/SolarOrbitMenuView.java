@@ -18,7 +18,7 @@ import android.graphics.SweepGradient;
 import android.util.AttributeSet;
 import android.view.Gravity;
 import android.view.View;
-import android.view.animation.DecelerateInterpolator;
+import android.view.animation.AccelerateDecelerateInterpolator;
 import android.view.animation.Interpolator;
 import android.view.animation.LinearInterpolator;
 import android.widget.FrameLayout;
@@ -40,7 +40,7 @@ import java.util.List;
  *   (ORBIT_ANGLES_DEG 표 참고).
  * - 행성은 태양을 마주 보는 쪽이 밝고, 태양 반대쪽 가장자리에 그림자가 집니다(PlanetImageView).
  * - 화면이 작아서 행성이 서로 겹치게 되면 행성 크기를 자동으로 줄여서(SIZE_MULTIPLIER → SIZE_MULTIPLIER_MIN) 맞춥니다.
- * - 열 때 고리와 행성이 같은 애니메이션 하나로 동시에 나타납니다(행성이 고리를 타고 퍼져 나감).
+ * - 태양 중심에서 고리가 확대되며 펼쳐지고, 행성은 확대되는 자기 고리 위를 회전하며 이동합니다.
  * - 고리 일렁임 모션은 WAVE_ENABLED 로 켜고 끌 수 있습니다(현재 꺼짐).
  */
 public class SolarOrbitMenuView extends FrameLayout {
@@ -72,7 +72,14 @@ public class SolarOrbitMenuView extends FrameLayout {
     // 행성별 크기 배율 (실제 크기 차이를 "약간씩"만 반영)
     // 수성, 금성, 지구, 화성, 목성, 토성, 천왕성, 해왕성
     private static final float[] SIZE_SCALE = {
-            0.70f, 0.90f, 0.95f, 0.80f, 1.30f, 1.20f, 1.00f, 1.00f
+            0.90f, //수성
+            1.50f, //금성
+            1.65f, //지구
+            1.20f, //화성
+            2.80f, //목성
+            2.20f, //토성
+            1.50f, //천왕성
+            1.60f //해왕성
     };
 
     private static final float NAME_SP = 13f;              // 행성 아래 이름 글자 크기
@@ -181,25 +188,41 @@ public class SolarOrbitMenuView extends FrameLayout {
     // 안쪽 궤도부터(수성~해왕성) 행성이 놓일 각도. 오른쪽 수평선이 0°, 바로 위가 90°, 왼쪽 수평선이 180°.
     // 폭 360~412dp, 높이 780~915dp 화면에서 서로 겹치지 않도록 계산해 둔 값.
     private static final float[] ORBIT_ANGLES_DEG = {
-            160f,  // 수성: 왼쪽 아래, 태양 바로 옆
-            95f,   // 금성: 위쪽
-            60f,   // 지구: 오른쪽 위
-            115f,  // 화성: 왼쪽 위
-            90f,   // 목성: 정중앙 위
-            70f,   // 토성: 오른쪽
-            105f,  // 천왕성: 왼쪽
-            90f    // 해왕성: 가장 위
+            38f,  // 수성: 태양 오른쪽 가까이
+            62f,  // 금성: 수성보다 위쪽
+            44f,  // 지구: 금성 오른쪽
+            75f,  // 화성: 지구보다 위쪽
+            51f,  // 목성: 오른쪽 중앙
+            85f,  // 토성: 왼쪽 위
+            63f,  // 천왕성: 오른쪽 위
+            77f   // 해왕성: 가장 먼 오른쪽 위
     };
+
+    // 회전 시작 방향: 0 = 태양 바로 위(90도)에서 오른쪽으로 휘어짐, 1 = 태양 오른쪽(0도)에서 위로 휘어짐
+    // 태양이 화면 왼쪽에 있어도 왼쪽 출발 행성이 화면 밖에서 갑자기 등장하지 않도록 설정
+    // 모두 반지름 0인 태양 중심에서 출발하며 커지는 자기 궤도 위를 따라 이동함
+    private static final int[] ENTRY_SIDE = {
+            0,  // 수성: 왼쪽
+            1,  // 금성: 오른쪽
+            0,  // 지구: 왼쪽
+            1,  // 화성: 오른쪽
+            1,  // 목성: 오른쪽
+            0,  // 토성: 왼쪽
+            0,  // 천왕성: 왼쪽
+            1   // 해왕성: 오른쪽
+    };
+
     private static final float EDGE_MARGIN_DP = 8f;        // 화면 좌우 가장자리 여백
-    private static final float SUN_RADIUS_DP = 60f;        // 열렸을 때 태양 몸통 반지름 (겹침 계산용)
-    private static final float FIRST_ORBIT_DP = 128f;      // 가장 안쪽 궤도 반지름 (클수록 수성이 태양에서 멀어짐)
+    private static final float SUN_RADIUS_DP = 50f;        // 열렸을 때 태양 몸통 반지름 (겹침 계산용)
+    private static final float FIRST_ORBIT_DP = 277f;      // 가장 안쪽 궤도 반지름 (클수록 수성이 태양에서 멀어짐)
     private static final float MAX_ORBIT_STEP_DP = 70f;    // 궤도 간격(최대)
     private static final float MIN_ORBIT_STEP_DP = 36f;    // 궤도 간격(최소)
     private static final float TOP_RESERVE_DP = 90f;       // 상단(상태바·은하계 이름) 비워둘 높이
 
     // ---- 모션 상수 ----
-    private static final long OPEN_MS = 380;
-    private static final long CLOSE_MS = 240;
+    // 행성이 각자 궤도를 따라 이동하는 시간 (밀리초)
+    private static final long OPEN_MS = 800;
+    private static final long CLOSE_MS = 720;
     private static final boolean WAVE_ENABLED = false;     // 고리 일렁임 켜기/끄기
     private static final float WAVE_AMP = 0.014f;
     private static final float WAVE_STEP = 0.55f;
@@ -223,6 +246,13 @@ public class SolarOrbitMenuView extends FrameLayout {
     private float sunCx;
     private float sunCy;
     private int sunFromBottomPx = 0;
+
+    private int sunFromLeftPx = 0;
+
+    public void setSunCenterFromLeft(int px) {
+        sunFromLeftPx = px;
+        requestLayout();
+    }
 
     private final Paint arcPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -275,7 +305,7 @@ public class SolarOrbitMenuView extends FrameLayout {
     private float sparklePhase = 0f;
     private ValueAnimator sparkleAnimator;
 
-    private float progress = 0f;   // 0 = 닫힘, 1 = 완전히 열림 (고리·행성 공통)
+    private float progress = 0f;   // 0 = 태양 중심, 1 = 최종 궤도 반지름/각도
     private float wavePhase = 0f;
     private ValueAnimator progressAnimator;
     private ValueAnimator waveAnimator;
@@ -395,6 +425,11 @@ public class SolarOrbitMenuView extends FrameLayout {
 
     public boolean isOpen() {
         return open;
+    }
+
+    /** 메뉴 닫기 애니메이션이 끝나고 태양을 숨길 때 사용하는 시간 */
+    public long getCloseDurationMillis() {
+        return CLOSE_MS;
     }
 
     public void setItems(List<Item> items) {
@@ -567,7 +602,7 @@ public class SolarOrbitMenuView extends FrameLayout {
         int n = itemViews.size();
         if (n == 0) return;
 
-        sunCx = w / 2f;
+        sunCx = sunFromLeftPx;
         sunCy = h - sunFromBottomPx;
 
         float r0 = dp(FIRST_ORBIT_DP);
@@ -590,7 +625,10 @@ public class SolarOrbitMenuView extends FrameLayout {
 
             // 행성 또는 이름이 화면 좌우로 잘리지 않게
             float halfW = Math.max(iconSizePx(i, multiplier), labelW[i]) / 2f;
-            float xMax = w / 2f - halfW - dp(EDGE_MARGIN_DP);
+            float xMax = Math.max(
+                    0f,
+                    w - sunCx - halfW - dp(EDGE_MARGIN_DP)
+            );
             if (Math.abs(x) > xMax) {
                 x = Math.copySign(xMax, x);
                 theta = Math.acos(Math.max(-1f, Math.min(1f, x / radius)));
@@ -657,10 +695,10 @@ public class SolarOrbitMenuView extends FrameLayout {
     }
 
     // ------------------------------------
-    // 열림 정도(progress) + 일렁임(wave)을 고리/행성에 동시에 반영
+    // 열림 정도(progress): 태양 중심에서 고리와 행성이 함께 확장되며 회전
     // ------------------------------------
 
-    /** i번째 고리의 현재 배율: 열림 정도 × (1 + 일렁임) */
+    /** 고리 반지름이 0부터 최종 반지름까지 확대됨. 행성과 고리에 동일한 배율 적용. */
     private float ringFactor(int i) {
         float wobble = WAVE_ENABLED
                 ? WAVE_AMP * (float) Math.sin(wavePhase - i * WAVE_STEP) * progress
@@ -668,22 +706,56 @@ public class SolarOrbitMenuView extends FrameLayout {
         return progress * (1f + wobble);
     }
 
+    /**
+     * 진행률 0일 때 모든 행성은 태양 중심(반지름 0)에서 출발한다.
+     * 왼쪽 그룹은 태양 위쪽(90도)에서 오른쪽 방향으로 휘어지며 내려오고,
+     * 오른쪽 그룹은 태양 오른쪽(0도)에서 위쪽으로 휘어지며 올라온다.
+     * 두 경로 모두 화면 안쪽의 위쪽 반원을 사용하므로 태양이 왼쪽에 있어도 잘리지 않는다.
+     */
+    private float currentOrbitAngle(int i) {
+        float dx = itemCx[i] - sunCx;
+        float dy = sunCy - itemCy[i];
+        float endAngle = (float) Math.atan2(dy, dx);
+        float startAngle = ENTRY_SIDE[i % ENTRY_SIDE.length] == 0
+                ? (float) (Math.PI / 2.0) : 0f;
+        return startAngle + (endAngle - startAngle) * progress;
+    }
+
+    private float currentOrbitX(int i) {
+        float radius = orbitRadius[i] * ringFactor(i);
+        return sunCx + radius * (float) Math.cos(currentOrbitAngle(i));
+    }
+
+    private float currentOrbitY(int i) {
+        float radius = orbitRadius[i] * ringFactor(i);
+        return sunCy - radius * (float) Math.sin(currentOrbitAngle(i));
+    }
+
     private void applyState() {
-        float itemScale = itemScale();
-        float itemAlpha = itemAlpha();
+        float scale = itemScale();
+        float alpha = itemAlpha();
 
         for (int i = 0; i < itemViews.size(); i++) {
             View v = itemViews.get(i);
-            float f = ringFactor(i);
 
-            // 행성은 태양에서 뻗은 직선 위에서 고리 반지름과 똑같은 비율로 이동 → 항상 고리 위
-            v.setTranslationX((itemCx[i] - sunCx) * (f - 1f));
-            v.setTranslationY((itemCy[i] - sunCy) * (f - 1f));
-            v.setScaleX(itemScale);
-            v.setScaleY(itemScale);
-            v.setAlpha(i < locked.length && locked[i] ? itemAlpha * LOCKED_ALPHA : itemAlpha);   // [sh] 블랙홀 잠금
+            // 태양 중심에서 출발해 반지름이 커지는 자기 고리를 따라 회전하며 이동
+            float x = currentOrbitX(i);
+            float y = currentOrbitY(i);
+
+            v.setTranslationX(x - itemCx[i]);
+            v.setTranslationY(y - itemCy[i]);
+
+            // PNG와 메뉴 글자는 회전시키지 않음
+            v.setScaleX(scale);
+            v.setScaleY(scale);
+            v.setAlpha(i < locked.length && locked[i] ? alpha * LOCKED_ALPHA : alpha);
+
+            // 이동 중에도 태양 반대쪽에 그림자가 생기도록 방향 갱신
+            float radius = orbitRadius[i] * ringFactor(i);
+            if (radius > 0f && i < icons.size()) {
+                icons.get(i).setShadowDirection((x - sunCx) / radius, (y - sunCy) / radius);
+            }
         }
-
         invalidate();
     }
 
@@ -844,9 +916,8 @@ public class SolarOrbitMenuView extends FrameLayout {
             float a = itemAlpha() * PLANET_HALO_ALPHA;
 
             for (int i = 0; i < n; i++) {
-                float f = ringFactor(i);
-                float x = sunCx + (itemCx[i] - sunCx) * f;
-                float y = sunCy + (itemCy[i] - sunCy) * f;
+                float x = currentOrbitX(i);
+                float y = currentOrbitY(i);
                 float lockFade = (i < locked.length && locked[i]) ? LOCKED_ALPHA : 1f;
 
                 canvas.save();
@@ -873,9 +944,8 @@ public class SolarOrbitMenuView extends FrameLayout {
     private void drawPlanetSparkles(Canvas canvas, int n, float fadeIn) {
         float s = itemScale();
         for (int i = 0; i < n && i < MAX_PLANET_SPARK_ITEMS; i++) {
-            float f = ringFactor(i);
-            float cx = sunCx + (itemCx[i] - sunCx) * f;
-            float cy = sunCy + (itemCy[i] - sunCy) * f;
+            float cx = currentOrbitX(i);
+            float cy = currentOrbitY(i);
             float iconHalf = iconSizePx(i, sizeMultiplier) / 2f * s;
             float lockFade = (i < locked.length && locked[i]) ? LOCKED_ALPHA : 1f;
             int rgb = PLANET_GLOW_COLORS[i % PLANET_GLOW_COLORS.length];
@@ -1102,14 +1172,14 @@ public class SolarOrbitMenuView extends FrameLayout {
         setVisibility(VISIBLE);
         startWave();
         startSparkle();
-        animateTo(1f, OPEN_MS, new DecelerateInterpolator(1.8f));
+        animateTo(1f, OPEN_MS, new AccelerateDecelerateInterpolator());
     }
 
     public void close() {
         if (!open) return;
         open = false;
 
-        animateTo(0f, CLOSE_MS, new DecelerateInterpolator());
+        animateTo(0f, CLOSE_MS, new AccelerateDecelerateInterpolator());
     }
 
     private void animateTo(final float to, long durationMs, Interpolator interpolator) {

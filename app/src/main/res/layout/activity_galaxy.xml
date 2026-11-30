@@ -51,7 +51,7 @@
         android:clickable="true"
         android:focusable="true"/>
 
-    <!-- 하단 중앙 고정 태양 PNG -->
+    <!-- 태양 PNG: 기본적으로 화면 왼쪽에 숨겨 둠 -->
     <ImageView
         android:id="@+id/btnSun"
         android:layout_width="110dp"
@@ -61,6 +61,7 @@
         android:src="@drawable/solar_sun"
         android:scaleType="fitCenter"
         android:contentDescription="태양계 메뉴 열기"
+        android:visibility="invisible"
         android:clickable="true"
         android:focusable="true"/>
 
@@ -70,5 +71,28 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:visibility="invisible"/>
+
+    <!-- 삼성 엣지 패널처럼 왼쪽 아래에서 꺼내는 손잡이 (터치 영역 48dp) -->
+    <FrameLayout
+        android:id="@+id/solarEdgeHandle"
+        android:layout_width="48dp"
+        android:layout_height="84dp"
+        android:layout_gravity="bottom|start"
+        android:layout_marginBottom="22dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:contentDescription="태양계 손잡이: 오른쪽으로 밀거나 탭하여 태양 꺼내기">
+
+        <TextView
+            android:layout_width="15dp"
+            android:layout_height="58dp"
+            android:layout_gravity="center_vertical|start"
+            android:gravity="center"
+            android:background="@drawable/bg_solar_edge_handle"
+            android:text="›"
+            android:textColor="#F2E7FF"
+            android:textSize="17sp"
+            android:importantForAccessibility="no"/>
+    </FrameLayout>
 
 </FrameLayout>
