@@ -15,6 +15,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -51,7 +52,8 @@ public class GalaxyActivity extends Activity {
     // ====================================
 
     private GalaxyView galaxyView;
-    private ImageView galaxyBackground;
+    private View galaxyBackground;
+    private GalaxyParallaxBackgroundView parallaxBackground;
     private FrameLayout galaxyContainer;
 
     // ====================================
@@ -91,14 +93,14 @@ public class GalaxyActivity extends Activity {
 
     // 메뉴 역할 (화면에는 안 보이고 접근성 설명에만 사용)
     private static final String[] MENU_ACTIONS = {
-            "블랙홀 생성",       // 수성
-            "우주 재판장",       // 금성
-            "행성 생성",         // 지구
+            "탈퇴/연결 끊기",       // 수성
+            "로그아웃",       // 금성
+            "은하계 이름 변경",         // 지구
             "행성 둘러보기",     // 화성
             "커플 채팅",         // 목성
-            "은하계 이름 변경",  // 토성
-            "로그아웃",          // 천왕성
-            "탈퇴/연결 끊기"     // 해왕성
+            "행성 생성",  // 토성
+            "우주 재판장",          // 천왕성
+            "블랙홀 생성"     // 해왕성
     };
 
     private static final int[] MENU_IMAGES = {
@@ -256,14 +258,18 @@ public class GalaxyActivity extends Activity {
         // 최초 이름 + 경과 일수 표시
         updateGalaxyNameLabel();
 
-        // 은하계 화면
-        galaxyBackground =
-                findViewById(R.id.galaxyBackground);
+        // XML에 지정된 기존 PNG를 그대로 사용하여 패럴랙스 배경으로 교체
+        replaceGalaxyBackground();
 
         galaxyContainer =
                 findViewById(R.id.galaxyContainer);
 
         galaxyView = new GalaxyView(this);
+        galaxyView.setOnCameraStateChangedListener((x, y, currentZoom) -> {
+            if (parallaxBackground != null) {
+                parallaxBackground.setCamera(x, y, currentZoom);
+            }
+        });
 
         // 행성 클릭 시 상세 화면
         galaxyView.setOnPlanetClickListener(planetId -> {
@@ -321,6 +327,64 @@ public class GalaxyActivity extends Activity {
 
         // 태양계 메뉴 초기화
         initSolarMenu();
+    }
+
+    // ====================================
+    // 기존 배경 PNG -> 느리게 움직이는 무한 패럴랙스 배경
+    // activity_galaxy.xml의 ImageView에 지정된 drawable을 그대로 사용한다.
+    // 이미지가 없거나 불러올 수 없으면 기존 ImageView를 유지한다.
+    // ====================================
+
+    private void replaceGalaxyBackground() {
+        View original = findViewById(R.id.galaxyBackground);
+        if (original == null) {
+            throw new IllegalStateException(
+                    "activity_galaxy에 galaxyBackground가 없습니다.");
+        }
+
+        galaxyBackground = original;
+        if (!(original instanceof ImageView)) {
+            android.util.Log.w("StarRingGalaxy",
+                    "기존 배경이 ImageView가 아니므로 원본 배경을 유지합니다.");
+            return;
+        }
+
+        ImageView originalImage = (ImageView) original;
+        if (originalImage.getDrawable() == null
+                && originalImage.getBackground() == null) {
+            android.util.Log.w("StarRingGalaxy",
+                    "배경 PNG가 연결되지 않아 원본 배경을 유지합니다.");
+            return;
+        }
+
+        ViewGroup parent = (ViewGroup) original.getParent();
+        if (parent == null) {
+            return;
+        }
+
+        GalaxyParallaxBackgroundView replacement;
+        try {
+            // 원본 이미지/ScaleType을 복사하므로 새로운 우주 이미지를 만들지 않음
+            replacement = new GalaxyParallaxBackgroundView(this, originalImage);
+        } catch (RuntimeException e) {
+            android.util.Log.e("StarRingGalaxy",
+                    "기존 PNG로 패럴랙스 배경 생성 실패", e);
+            return;
+        }
+
+        int position = parent.indexOfChild(original);
+        ViewGroup.LayoutParams params = original.getLayoutParams();
+        replacement.setId(R.id.galaxyBackground);
+        replacement.setAlpha(original.getAlpha());
+        replacement.setVisibility(original.getVisibility());
+        replacement.setContentDescription("기존 이미지가 천천히 움직이는 우주 배경");
+        replacement.setClickable(false);
+        replacement.setFocusable(false);
+
+        parent.removeView(original);
+        parent.addView(replacement, position, params);
+        parallaxBackground = replacement;
+        galaxyBackground = replacement;
     }
 
     // ====================================
@@ -639,31 +703,26 @@ public class GalaxyActivity extends Activity {
         switch (index) {
 
             case 0:
-                // 수성 - 블랙홀 생성
+                // 수성 - 블랙홀 탈퇴/연결 끊기 (은하계 소멸)
                 startActivity(
                         new Intent(
                                 this,
-                                CourtWriteActivity.class
+                                GalaxyDestroyActivity.class
                         )
                 );
                 break;
 
             case 1:
-                // 금성 - 우주 재판장
-                startActivity(
-                        new Intent(
-                                this,
-                                CourtMainActivity.class
-                        )
-                );
+                // 금성 - 로그아웃
+                confirmLogout();
                 break;
 
             case 2:
-                // 지구 - 행성 생성
+                // 지구 - 은하계 이름 변경
                 startActivity(
                         new Intent(
                                 this,
-                                PlanetCreateActivity.class
+                                GalaxyRenameActivity.class
                         )
                 );
                 break;
@@ -684,26 +743,31 @@ public class GalaxyActivity extends Activity {
                 break;
 
             case 5:
-                // 토성 - 은하계 이름 변경
+                // 토성 - 행성 생성
                 startActivity(
                         new Intent(
                                 this,
-                                GalaxyRenameActivity.class
+                                PlanetCreateActivity.class
                         )
                 );
                 break;
 
             case 6:
-                // 천왕성 - 로그아웃
-                confirmLogout();
-                break;
-
-            case 7:
-                // 해왕성 - 탈퇴/연결 끊기 (은하계 소멸)
+                // 천왕성 - 우주 재판장
                 startActivity(
                         new Intent(
                                 this,
-                                GalaxyDestroyActivity.class
+                                CourtMainActivity.class
+                        )
+                );
+                break;
+
+            case 7:
+                // 해왕성 -블랙홀 생성
+                startActivity(
+                        new Intent(
+                                this,
+                                CourtWriteActivity.class
                         )
                 );
                 break;
