@@ -77,7 +77,10 @@ import java.util.concurrent.Executors;
 
 public class PlanetCreateActivity extends AppCompatActivity {
 
-    private static final int MAX_PHOTOS = 100;
+    // [sh] 행성(한 달) 하나에 넣을 수 있는 사진 수: 100 → 300 (firestore.rules photoCount <= 300과 같아야 함)
+    private static final int MAX_PHOTOS = 300;
+    // [sh] 안드로이드 사진 선택기는 한 번에 최대 100장(MediaStore 기본 한도) → 더 넣으려면 갤러리를 다시 열어 추가
+    private static final int MAX_PICK_AT_ONCE = 100;
 
     // [sh] 화면 색상: 블랙홀·재판장·탈퇴·이름 변경과 같은 어두운 우주 톤 (common/CosmicTheme)
     private static final int C_BG = CosmicTheme.INPUT;
@@ -142,7 +145,7 @@ public class PlanetCreateActivity extends AppCompatActivity {
     private final ActivityResultLauncher<PickVisualMediaRequest>
             photoPicker = registerForActivityResult(
             new ActivityResultContracts.PickMultipleVisualMedia(
-                    MAX_PHOTOS
+                    MAX_PICK_AT_ONCE
             ),
             this::onPhotosPicked
     );
@@ -359,7 +362,7 @@ public class PlanetCreateActivity extends AppCompatActivity {
         );
 
         countText = text(
-                "0 / 100장", 14, C_ACCENT, true
+                "0 / " + MAX_PHOTOS + "장", 14, C_ACCENT, true
         );
 
         countText.setGravity(Gravity.CENTER);
@@ -641,7 +644,7 @@ public class PlanetCreateActivity extends AppCompatActivity {
         if (saving) return;
 
         if (photos.size() >= MAX_PHOTOS) {
-            message("사진은 최대 100장까지 선택할 수 있습니다.");
+            message("사진은 최대 " + MAX_PHOTOS + "장까지 선택할 수 있습니다.");
             return;
         }
 
@@ -706,7 +709,7 @@ public class PlanetCreateActivity extends AppCompatActivity {
 
         if (skipped > 0) {
             message(
-                    "중복 사진 또는 100장 제한으로 "
+                    "중복 사진 또는 " + MAX_PHOTOS + "장 제한으로 "
                             + skipped + "장을 제외했습니다."
             );
         }
@@ -971,7 +974,7 @@ public class PlanetCreateActivity extends AppCompatActivity {
         }
 
         if (photos.size() > MAX_PHOTOS) {
-            message("최대 100장까지 업로드할 수 있습니다.");
+            message("최대 " + MAX_PHOTOS + "장까지 업로드할 수 있습니다.");
             return;
         }
 
@@ -1118,10 +1121,10 @@ public class PlanetCreateActivity extends AppCompatActivity {
                     int existingCount =
                             ((List<?>) rawPhotos).size();
 
-                    // 기존 사진 + 새 사진 최대 100장
+                    // 기존 사진 + 새 사진 최대 MAX_PHOTOS장
                     if (existingCount + items.size() > MAX_PHOTOS) {
                         throw new Exception(
-                                "사진은 최대 100장까지 추가할 수 있습니다. "
+                                "사진은 최대 " + MAX_PHOTOS + "장까지 추가할 수 있습니다. "
                                         + "현재 " + existingCount + "장입니다."
                         );
                     }
@@ -1252,12 +1255,12 @@ public class PlanetCreateActivity extends AppCompatActivity {
                                                 (List<?>) rawPhotos
                                         );
 
-                                // 동시 추가 상황에서도 100장 확인
+                                // 동시 추가 상황에서도 MAX_PHOTOS장 확인
                                 if (merged.size()
                                         + uploaded.size() > MAX_PHOTOS) {
 
                                     throw new IllegalStateException(
-                                            "행성 사진은 최대 100장입니다."
+                                            "행성 사진은 최대 " + MAX_PHOTOS + "장입니다."
                                     );
                                 }
 

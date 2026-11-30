@@ -1051,7 +1051,7 @@ service cloud.firestore {
 
       && request.resource.data.photoCount >= 1
 
-      && request.resource.data.photoCount <= 100
+      && request.resource.data.photoCount <= 300
 
       && request.resource.data.photos.size()
       == request.resource.data.photoCount
@@ -1086,7 +1086,7 @@ service cloud.firestore {
       == request.resource.data.photos.size()
 
       && request.resource.data.photoCount >= 1
-      && request.resource.data.photoCount <= 100
+      && request.resource.data.photoCount <= 300
 
       // 기존 사진 설명·날짜 수정 또는 새 사진 추가
       && (
