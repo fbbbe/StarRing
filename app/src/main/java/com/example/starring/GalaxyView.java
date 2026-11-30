@@ -103,8 +103,12 @@ public class GalaxyView extends View {
     private boolean zoomSettlePosted = false;
     private final ArrayList<Star> twinkleStars = new ArrayList<>();
     private float twinkleFraction = 1f;
-    private final Bitmap supernovaBitmap;
-    private final Bitmap whiteDwarfBitmap;
+
+    private final Bitmap[] supernovaBitmaps = new Bitmap[4];
+    private final Bitmap[] whiteDwarfBitmaps = new Bitmap[4];
+
+    private final int[] supernovaImageIndices = new int[GalaxyView.MAX_SPECIAL_BODIES];
+    private final int[] whiteDwarfImageIndices = new int[GalaxyView.MAX_SPECIAL_BODIES];
 
     private final Bitmap[] constellationBitmaps = new Bitmap[12];
     private final Bitmap[] planetBitmaps = new Bitmap[6];
@@ -376,13 +380,26 @@ public class GalaxyView extends View {
             );
         }
 
-        supernovaBitmap = BitmapFactory.decodeResource(
-                getResources(), R.drawable.star_supernova
-        );
+        int[] supernovaResources = {
+                R.drawable.star_supernova1,
+                R.drawable.star_supernova2,
+                R.drawable.star_supernova3,
+                R.drawable.star_supernova4
+        };
 
-        whiteDwarfBitmap = BitmapFactory.decodeResource(
-                getResources(), R.drawable.star_white_dwarf
-        );
+        int[] whiteDwarfResources = {
+                R.drawable.star_white_dwerf1,
+                R.drawable.star_white_dwerf2,
+                R.drawable.star_white_dwerf3,
+                R.drawable.star_white_dwerf4
+        };
+
+        for (int i = 0; i < supernovaBitmaps.length; i++) {
+            supernovaBitmaps[i] = BitmapFactory.decodeResource(
+                    getResources(), supernovaResources[i]);
+            whiteDwarfBitmaps[i] = BitmapFactory.decodeResource(
+                    getResources(), whiteDwarfResources[i]);
+        }
 
         // 별자리 이미지
         BitmapFactory.Options options =
@@ -545,8 +562,8 @@ public class GalaxyView extends View {
         }
 
         float size = big
-                ? 60f + random.nextFloat() * 62f
-                : 41f + random.nextFloat() * 42f;
+                ? 80f + random.nextFloat() * 86f
+                : 41f + random.nextFloat() * 50f;
 
         // 애기별과 큰 별 모두 5개 이미지 중 하나 선택
         int imageIndex = random.nextInt(5);
@@ -780,14 +797,22 @@ public class GalaxyView extends View {
         Random supernovaRandom = new Random(842113L);
         Random whiteDwarfRandom = new Random(934871L);
 
+        // 배치와 별도로 고정 시드를 사용해 재실행해도 같은 이미지 유지
+        Random supernovaImageRandom = new Random(742391L);
+        Random whiteDwarfImageRandom = new Random(619827L);
+
         for (int i = 1; i <= MAX_SPECIAL_BODIES; i++) {
 
-            float width = 40f
+            float width = 50f
                     + supernovaRandom.nextFloat() * 20f;
 
+            int imageIndex = supernovaImageRandom.nextInt(supernovaBitmaps.length);
+            supernovaImageIndices[i - 1] = imageIndex;
+            Bitmap bitmap = supernovaBitmaps[imageIndex];
+
             float height = width
-                    * supernovaBitmap.getHeight()
-                    / (float) supernovaBitmap.getWidth();
+                    * bitmap.getHeight()
+                    / (float) bitmap.getWidth();
 
             Body body = placeBody(
                     SUPERNOVA,
@@ -803,12 +828,16 @@ public class GalaxyView extends View {
 
         for (int i = 1; i <= MAX_SPECIAL_BODIES; i++) {
 
-            float width = 20f
+            float width = 300f
                     + whiteDwarfRandom.nextFloat() * 12f;
 
+            int imageIndex = whiteDwarfImageRandom.nextInt(whiteDwarfBitmaps.length);
+            whiteDwarfImageIndices[i - 1] = imageIndex;
+            Bitmap bitmap = whiteDwarfBitmaps[imageIndex];
+
             float height = width
-                    * whiteDwarfBitmap.getHeight()
-                    / (float) whiteDwarfBitmap.getWidth();
+                    * bitmap.getHeight()
+                    / (float) bitmap.getWidth();
 
             Body body = placeBody(
                     WHITE_DWARF,
@@ -882,7 +911,7 @@ public class GalaxyView extends View {
             }
 
             // 행성 크기: 기본 35~75dp 에 배율 적용 (2배 = 70~150dp)
-            float width = (35f + random.nextFloat() * 40f) * PLANET_SIZE_SCALE;
+            float width = (35f + random.nextFloat() * 10f) * PLANET_SIZE_SCALE;
 
             // PNG 원본 비율 유지
             float height = width
@@ -1421,11 +1450,11 @@ public class GalaxyView extends View {
         }
 
         if (body.type == SUPERNOVA) {
-            return supernovaBitmap;
+            return supernovaBitmaps[supernovaImageIndices[body.id - 1]];
         }
 
         if (body.type == WHITE_DWARF) {
-            return whiteDwarfBitmap;
+            return whiteDwarfBitmaps[whiteDwarfImageIndices[body.id - 1]];
         }
 
         if (body.type == PLANET) {

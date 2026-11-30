@@ -15,11 +15,16 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.view.MotionEvent;
+import android.view.animation.DecelerateInterpolator;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.example.starring.chat.ChatActivity;
 import com.example.starring.common.BlackholeLock;
@@ -63,8 +68,16 @@ public class GalaxyActivity extends Activity {
     private View solarDimOverlay;
     private SolarOrbitMenuView solarMenu;
     private ImageView btnSun;
+    private View solarEdgeHandle;
 
     private boolean menuOpen = false;
+
+    // 태양은 평소 왼쪽 화면 밖에 숨겨지고, 작은 엣지 손잡이만 보임
+    private static final long SUN_SLIDE_MS = 300L;
+    private static final float EDGE_REVEAL_DP = 120f;
+    private static final float EDGE_OPEN_THRESHOLD_DP = 50f;
+    private float edgeDownRawX;
+    private boolean edgeWasDragged;
 
     // ====================================
     // 효과음 (메뉴 열기/닫기, 행성 선택)
@@ -230,6 +243,16 @@ public class GalaxyActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         setContentView(R.layout.activity_galaxy);
+
+        WindowInsetsControllerCompat controller =
+                WindowCompat.getInsetsController(
+                        getWindow(), getWindow().getDecorView());
+
+        controller.hide(WindowInsetsCompat.Type.navigationBars());
+
+        controller.setSystemBarsBehavior(
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        );
 
         // 상단 은하계 이름 TextView
         textGalaxyName =
@@ -531,45 +554,110 @@ public class GalaxyActivity extends Activity {
 
     private void initSolarMenu() {
 
-        solarDimOverlay =
-                findViewById(R.id.solarDimOverlay);
+        solarDimOverlay = findViewById(R.id.solarDimOverlay);
+        solarMenu = findViewById(R.id.solarMenu);
+        btnSun = findViewById(R.id.btnSun);
+        solarEdgeHandle = findViewById(R.id.solarEdgeHandle);
 
-        solarMenu =
-                findViewById(R.id.solarMenu);
-
-        btnSun =
-                findViewById(R.id.btnSun);
-
-        // 태양 클릭
-        btnSun.setOnClickListener(v -> {
-            setMenuOpen(!menuOpen);
-        });
-
-        // 메뉴 바깥 영역 클릭
-        solarDimOverlay.setOnClickListener(v -> {
-            setMenuOpen(false);
-        });
-
-        // 궤도 메뉴: 태양 중심 위치 알려주기 (btnSun 의 하단 여백 + 높이/2)
-        FrameLayout.LayoutParams sunLp =
+        // 기존 태양의 최종 위치/크기는 그대로 유지
+        FrameLayout.LayoutParams sunParams =
                 (FrameLayout.LayoutParams) btnSun.getLayoutParams();
-        solarMenu.setSunCenterFromBottom(
-                sunLp.bottomMargin + sunLp.height / 2
-        );
+        sunParams.gravity = android.view.Gravity.BOTTOM
+                | android.view.Gravity.START;
+        sunParams.leftMargin = dp(-20);
+        sunParams.rightMargin = 0;
+        btnSun.setLayoutParams(sunParams);
+
+        // 처음에는 태양을 화면 밖으로 완전히 숨김
+        btnSun.setVisibility(View.INVISIBLE);
+        btnSun.post(() -> btnSun.setTranslationX(hiddenSunTranslation()));
+        solarEdgeHandle.setVisibility(View.VISIBLE);
+
+        // 손잡이를 탭하면 태양과 태양계 메뉴가 한 번에 펼쳐짐
+        solarEdgeHandle.setOnClickListener(v -> setMenuOpen(true));
+        solarEdgeHandle.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    btnSun.animate().cancel();
+                    edgeDownRawX = event.getRawX();
+                    edgeWasDragged = false;
+                    btnSun.setTranslationX(hiddenSunTranslation());
+                    btnSun.setVisibility(View.VISIBLE);
+                    return true;
+
+                case MotionEvent.ACTION_MOVE:
+                    float dx = Math.max(0f, event.getRawX() - edgeDownRawX);
+                    if (dx > dp(10f)) edgeWasDragged = true;
+                    float fraction = Math.min(1f, dx / dp(EDGE_REVEAL_DP));
+                    btnSun.setTranslationX(hiddenSunTranslation() * (1f - fraction));
+                    return true;
+
+                case MotionEvent.ACTION_UP:
+                    float moved = event.getRawX() - edgeDownRawX;
+                    if (!edgeWasDragged) {
+                        v.performClick();  // 접근성 클릭 이벤트도 정상 전달
+                    } else if (moved >= dp(EDGE_OPEN_THRESHOLD_DP)) {
+                        setMenuOpen(true);  // 드래그 성공 시에도 메뉴까지 한 번에 열기
+                    } else {
+                        retractSun();
+                    }
+                    return true;
+
+                case MotionEvent.ACTION_CANCEL:
+                    retractSun();
+                    return true;
+            }
+            return false;
+        });
+
+        // 펼쳐진 태양을 누르면 메뉴 닫기
+        btnSun.setOnClickListener(v -> setMenuOpen(!menuOpen));
+        solarDimOverlay.setOnClickListener(v -> setMenuOpen(false));
 
         initSounds();
 
-        // 8개 항목 (실제 태양계 순서: 안쪽 궤도 = 수성)
+        // 기존 메뉴 항목과 모든 클릭 동작 유지
         List<SolarOrbitMenuView.Item> items = new ArrayList<>();
         for (int i = 0; i < MENU_NAMES.length; i++) {
             items.add(new SolarOrbitMenuView.Item(
-                    MENU_IMAGES[i],
-                    MENU_NAMES[i],
-                    MENU_ACTIONS[i]
-            ));
+                    MENU_IMAGES[i], MENU_NAMES[i], MENU_ACTIONS[i]));
         }
         solarMenu.setItems(items);
         solarMenu.setOnItemSelectedListener(this::onPlanetSelected);
+    }
+
+    // 현재 태양의 오른쪽 끝이 화면 왼쪽 밖으로 완전히 나가도록 이동
+    private float hiddenSunTranslation() {
+        return -btnSun.getRight() - dp(12f);
+    }
+
+    // 태양을 펼쳤을 때의 중심을 태양계 궤도 중심으로 정확히 전달
+    private void syncSolarMenuCenter() {
+        if (btnSun.getWidth() == 0 || solarMenu.getHeight() == 0) return;
+        float centerX = btnSun.getX() + btnSun.getWidth() / 2f
+                - solarMenu.getX();
+        float centerY = btnSun.getY() + btnSun.getHeight() / 2f
+                - solarMenu.getY();
+        solarMenu.setSunCenterFromLeft(Math.round(centerX));
+        solarMenu.setSunCenterFromBottom(
+                Math.round(solarMenu.getHeight() - centerY));
+    }
+
+    // 메뉴를 닫은 뒤 또는 드래그를 취소했을 때 다시 화면 밖으로 넣음
+    private void retractSun() {
+        if (menuOpen) return;
+        btnSun.animate().cancel();
+        btnSun.animate()
+                .translationX(hiddenSunTranslation())
+                .setDuration(SUN_SLIDE_MS)
+                .setInterpolator(new DecelerateInterpolator())
+                .withEndAction(() -> {
+                    if (!menuOpen) {
+                        btnSun.setVisibility(View.INVISIBLE);
+                        solarEdgeHandle.setVisibility(View.VISIBLE);
+                    }
+                })
+                .start();
     }
 
     // ====================================
@@ -625,6 +713,19 @@ public class GalaxyActivity extends Activity {
 
     private void setMenuOpen(boolean open, boolean withSound) {
 
+        // 애니메이션 도중 반대로 조작해도 현재 위치부터 자연스럽게 전환
+        btnSun.animate().cancel();
+
+        if (open) {
+            // 메뉴의 최초 궤도 중심을 태양의 열렸을 때 위치에 맞춘다.
+            float startTranslationX = btnSun.getTranslationX();
+            btnSun.setVisibility(View.VISIBLE);
+            solarEdgeHandle.setVisibility(View.GONE);
+            btnSun.setTranslationX(0f);
+            syncSolarMenuCenter();
+            btnSun.setTranslationX(startTranslationX);
+        }
+
         // 상태가 실제로 바뀔 때만 소리 재생
         if (withSound && open != menuOpen) {
             if (open) {
@@ -637,47 +738,52 @@ public class GalaxyActivity extends Activity {
         menuOpen = open;
         updateBgmVolume();
 
-        solarDimOverlay.setVisibility(
-                open ? View.VISIBLE : View.GONE
-        );
+        solarDimOverlay.setVisibility(open ? View.VISIBLE : View.GONE);
 
+        // 태양과 태양계 메뉴의 애니메이션을 같은 시점에 시작
         if (open) {
             solarMenu.open();
+            btnSun.animate()
+                    .translationX(0f)
+                    .scaleX(6f)
+                    .scaleY(6f)
+                    .setDuration(SUN_SLIDE_MS)
+                    .setInterpolator(new DecelerateInterpolator())
+                    .setUpdateListener(animation -> syncSolarMenuCenter())
+                    .withEndAction(this::syncSolarMenuCenter)
+                    .start();
         } else {
             solarMenu.close();
+            // 행성이 접히는 동안 태양도 동시에 작아지면서 왼쪽으로 들어간다.
+            // 궤도 중심을 매 프레임 태양에 맞춰 행성이 따로 떨어져 보이지 않게 한다.
+            btnSun.animate()
+                    .translationX(hiddenSunTranslation())
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(solarMenu.getCloseDurationMillis())
+                    .setInterpolator(new DecelerateInterpolator())
+                    .setUpdateListener(animation -> syncSolarMenuCenter())
+                    .withEndAction(() -> {
+                        if (!menuOpen) {
+                            btnSun.setVisibility(View.INVISIBLE);
+                            solarEdgeHandle.setVisibility(View.VISIBLE);
+                        }
+                    })
+                    .start();
         }
 
-        // 열리면 태양이 처음보다 확실히 커지고, 닫으면 원래 크기로
-        btnSun.animate()
-                .scaleX(open ? 2f : 1f)
-                .scaleY(open ? 2f : 1f)
-                .setDuration(250)
-                .start();
-
-        btnSun.setContentDescription(
-                open
-                        ? "태양계 메뉴 닫기"
-                        : "태양계 메뉴 열기"
-        );
+        btnSun.setContentDescription(open
+                ? "태양계 메뉴 닫기"
+                : "태양계 메뉴 열기");
 
         // Android 12 이상 블러
-        if (Build.VERSION.SDK_INT
-                >= Build.VERSION_CODES.S) {
-
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             if (open) {
-
-                RenderEffect blur =
-                        RenderEffect.createBlurEffect(
-                                dp(12),
-                                dp(12),
-                                Shader.TileMode.CLAMP
-                        );
-
+                RenderEffect blur = RenderEffect.createBlurEffect(
+                        dp(12), dp(12), Shader.TileMode.CLAMP);
                 galaxyBackground.setRenderEffect(blur);
                 galaxyContainer.setRenderEffect(blur);
-
             } else {
-
                 galaxyBackground.setRenderEffect(null);
                 galaxyContainer.setRenderEffect(null);
             }
@@ -1013,6 +1119,8 @@ public class GalaxyActivity extends Activity {
 
         if (menuOpen) {
             setMenuOpen(false);
+        } else if (btnSun != null && btnSun.getVisibility() == View.VISIBLE) {
+            retractSun();
         } else {
             super.onBackPressed();
         }
