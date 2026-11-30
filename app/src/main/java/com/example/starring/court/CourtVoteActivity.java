@@ -5,6 +5,13 @@ import android.animation.ObjectAnimator;
 import android.animation.PropertyValuesHolder;
 import android.content.Intent;
 import android.graphics.drawable.GradientDrawable;
+import android.content.res.ColorStateList;
+import android.view.Gravity;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import com.example.starring.common.InsetsHelper;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
@@ -45,6 +52,8 @@ public class CourtVoteActivity extends AppCompatActivity {
     private int savedVote = CourtPost.VOTE_NONE;
 
     private TextView textTitle;
+    private TextView introView;
+    private TextView introHintView;
     private TextView textSituation;
     private TextView textPositionA;
     private TextView textPositionB;
@@ -55,12 +64,9 @@ public class CourtVoteActivity extends AppCompatActivity {
     private TextView toggleSituation;
     private TextView toggleA;
     private TextView toggleB;
-    private TextView textRemaining;
     // [sh] UI 개선: 상태 배지, 결과 애니메이션, 화면 진입 페이드인
     private TextView textStatus;
-    private android.view.ViewGroup voteContent;
     private int shownPercentA = -1;
-    private boolean entered = false;
     private static final int RESULT_PERCENT_SP = 28;
     private TextView textPercentA;
     private TextView textPercentB;
@@ -83,11 +89,8 @@ public class CourtVoteActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        setContentView(R.layout.activity_court_vote);
-
-        getWindow().getDecorView().setBackgroundColor(
-                getColor(R.color.court_bg)
-        );
+        CourtChatTheme.configureBars(this);
+        createScreen();
 
         postId = getIntent().getStringExtra(EXTRA_POST_ID);
 
@@ -105,9 +108,7 @@ public class CourtVoteActivity extends AppCompatActivity {
         textSituation = findViewById(R.id.textSituation);
         textPositionA = findViewById(R.id.textPositionA);
         textPositionB = findViewById(R.id.textPositionB);
-        textRemaining = findViewById(R.id.textRemaining);
         textStatus = findViewById(R.id.textStatus); // [sh]
-        voteContent = findViewById(R.id.voteContent); // [sh]
 
         textPercentA = findViewById(R.id.textPercentA);
         textPercentB = findViewById(R.id.textPercentB);
@@ -128,9 +129,6 @@ public class CourtVoteActivity extends AppCompatActivity {
         toggleB = findViewById(R.id.toggleB);
         cardA = findViewById(R.id.cardA);
         cardB = findViewById(R.id.cardB);
-
-        // 기존 vote XML의 24시간 타이머 영역은 표시하지 않는다.
-        textRemaining.setVisibility(View.GONE);
 
         // 재판 데이터를 읽기 전에는 투표 버튼 비활성화
         layoutVoteButtons.setVisibility(View.GONE);
@@ -162,6 +160,242 @@ public class CourtVoteActivity extends AppCompatActivity {
 
             startActivity(intent);
         });
+    }
+
+
+    /** Java에서 구성한 채팅 스타일 재판 투표 화면. 기존 XML과 모든 Firestore 동작은 유지. */
+    private void createScreen() {
+        final int match = ViewGroup.LayoutParams.MATCH_PARENT;
+        FrameLayout screen = new FrameLayout(this);
+        screen.addView(new CourtChatTheme.Starfield(this),
+                new FrameLayout.LayoutParams(match, match));
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        screen.addView(root, new FrameLayout.LayoutParams(match, match));
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(19), dp(10), dp(21), dp(13));
+        root.addView(header, new LinearLayout.LayoutParams(match, dp(88)));
+
+        TextView back = CourtChatTheme.centeredText(this, "‹", 38,
+                CourtChatTheme.WHITE, false);
+        back.setId(R.id.btnBack);
+        back.setClickable(true);
+        back.setContentDescription("뒤로가기");
+        header.addView(back, new LinearLayout.LayoutParams(dp(40), match));
+
+        LinearLayout titleGroup = new LinearLayout(this);
+        titleGroup.setOrientation(LinearLayout.VERTICAL);
+        titleGroup.setPadding(dp(4), 0, 0, 0);
+        header.addView(titleGroup, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView title = CourtChatTheme.text(this, "우주 재판", 23,
+                CourtChatTheme.WHITE, true);
+        TextView subtitle = CourtChatTheme.text(this,
+                "별빛 아래, 서로의 이야기를", 12.5f, CourtChatTheme.GOLD, false);
+        titleGroup.addView(title);
+        titleGroup.addView(subtitle);
+
+        View divider = new View(this);
+        divider.setBackground(CourtChatTheme.separator(this));
+        root.addView(divider, new LinearLayout.LayoutParams(match, dp(1)));
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(false);
+        root.addView(scroll, new LinearLayout.LayoutParams(match, 0, 1f));
+        LinearLayout body = new LinearLayout(this);
+        body.setId(R.id.voteContent);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(23), dp(26), dp(23), dp(46));
+        scroll.addView(body, new ScrollView.LayoutParams(match, -2));
+
+        TextView symbol = CourtChatTheme.centeredText(this, "✦", 35,
+                CourtChatTheme.GOLD, false);
+        symbol.setShadowLayer(dp(12), 0, 0, 0x668E78E9);
+        body.addView(symbol, new LinearLayout.LayoutParams(match, dp(51)));
+        TextView intro = CourtChatTheme.centeredText(this,
+                "서로 다른 마음을 들어주세요", 21, CourtChatTheme.WHITE, true);
+        body.addView(intro, withTop(0));
+        TextView hint = CourtChatTheme.centeredText(this,
+                "두 사람의 이야기를 읽고, 공감하는 입장을 선택해 주세요.",
+                13, CourtChatTheme.MUTED, false);
+        hint.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams hintLp = withTop(10);
+        hintLp.bottomMargin = dp(27);
+        body.addView(hint, hintLp);
+        introView = intro;
+        introHintView = hint;
+
+        LinearLayout overview = verticalCard();
+        body.addView(overview, withTop(0));
+        textStatus = CourtChatTheme.centeredText(this, "진행 중", 12,
+                CourtChatTheme.WHITE, true);
+        textStatus.setId(R.id.textStatus);
+        textStatus.setPadding(dp(16), dp(7), dp(16), dp(7));
+        textStatus.setBackground(CourtChatTheme.tab(this, true));
+        overview.addView(textStatus, new LinearLayout.LayoutParams(-2, -2));
+        textTitle = CourtChatTheme.text(this, "재판을 불러오는 중...", 20,
+                CourtChatTheme.WHITE, true);
+        textTitle.setId(R.id.textTitle);
+        textTitle.setLineSpacing(dp(4), 1f);
+        overview.addView(textTitle, withTop(14));
+
+        LinearLayout situation = addContentCard(body, "갈등 상황",
+                CourtChatTheme.GOLD, 17);
+        textSituation = bodyText(situation, R.id.textSituation);
+        toggleSituation = moreLink(situation, R.id.toggleSituation);
+
+        LinearLayout sideA = addContentCard(body, "A  입장 A",
+                CourtChatTheme.SKY, 17);
+        sideA.setId(R.id.cardA);
+        textPositionA = bodyText(sideA, R.id.textPositionA);
+        toggleA = moreLink(sideA, R.id.toggleA);
+        cardA = sideA;
+
+        LinearLayout sideB = addContentCard(body, "B  입장 B",
+                CourtChatTheme.PINK, 17);
+        sideB.setId(R.id.cardB);
+        textPositionB = bodyText(sideB, R.id.textPositionB);
+        toggleB = moreLink(sideB, R.id.toggleB);
+        cardB = sideB;
+
+        LinearLayout voteButtons = new LinearLayout(this);
+        voteButtons.setId(R.id.layoutVoteButtons);
+        voteButtons.setOrientation(LinearLayout.VERTICAL);
+        voteButtons.setPadding(0, dp(10), 0, 0);
+        body.addView(voteButtons, withTop(8));
+        TextView voteLabel = CourtChatTheme.text(this, "어느 입장에 공감하나요?", 15,
+                CourtChatTheme.WHITE, true);
+        voteLabel.setGravity(Gravity.CENTER);
+        voteButtons.addView(voteLabel);
+        LinearLayout voteRow = new LinearLayout(this);
+        LinearLayout.LayoutParams rowLp = withTop(14);
+        voteButtons.addView(voteRow, rowLp);
+        TextView chooseA = actionButton("A 선택", CourtChatTheme.SKY, 0xFF333F68);
+        chooseA.setId(R.id.btnVoteA);
+        TextView chooseB = actionButton("B 선택", CourtChatTheme.PINK, 0xFF553853);
+        chooseB.setId(R.id.btnVoteB);
+        LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(0, dp(56), 1f);
+        aLp.rightMargin = dp(7);
+        voteRow.addView(chooseA, aLp);
+        LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(0, dp(56), 1f);
+        bLp.leftMargin = dp(7);
+        voteRow.addView(chooseB, bLp);
+
+        LinearLayout result = verticalCard();
+        result.setId(R.id.layoutResult);
+        body.addView(result, withTop(19));
+        result.addView(CourtChatTheme.text(this, "재판 투표 결과", 17,
+                CourtChatTheme.GOLD, true));
+        LinearLayout percentages = new LinearLayout(this);
+        percentages.setGravity(Gravity.CENTER_VERTICAL);
+        result.addView(percentages, withTop(16));
+        textPercentA = CourtChatTheme.text(this, "A  50%", 18,
+                CourtChatTheme.SKY, true);
+        textPercentA.setId(R.id.textPercentA);
+        textPercentB = CourtChatTheme.text(this, "B  50%", 18,
+                CourtChatTheme.PINK, true);
+        textPercentB.setId(R.id.textPercentB);
+        textPercentB.setGravity(Gravity.END);
+        percentages.addView(textPercentA, new LinearLayout.LayoutParams(0, -2, 1f));
+        percentages.addView(textPercentB, new LinearLayout.LayoutParams(0, -2, 1f));
+        ProgressBar bar = new ProgressBar(this, null,
+                android.R.attr.progressBarStyleHorizontal);
+        bar.setId(R.id.barResult);
+        bar.setMax(100);
+        bar.setProgress(50);
+        bar.setProgressTintList(ColorStateList.valueOf(CourtChatTheme.SKY));
+        bar.setProgressBackgroundTintList(ColorStateList.valueOf(0xFF6C476F));
+        LinearLayout.LayoutParams barLp = withTop(9);
+        barLp.height = dp(10);
+        result.addView(bar, barLp);
+        textMyVote = CourtChatTheme.centeredText(this, "투표 결과를 확인해 주세요", 13,
+                CourtChatTheme.MUTED, false);
+        textMyVote.setId(R.id.textMyVote);
+        result.addView(textMyVote, withTop(17));
+
+        TextView reconcileGo = CourtChatTheme.centeredText(this,
+                "✦  화해하러 가기", 16, CourtChatTheme.WHITE, true);
+        reconcileGo.setId(R.id.btnReconcileGo);
+        reconcileGo.setClickable(true);
+        reconcileGo.setBackground(CourtChatTheme.primaryButton(this));
+        LinearLayout.LayoutParams goLp = withTop(18);
+        goLp.height = dp(57);
+        body.addView(reconcileGo, goLp);
+
+        TextView toast = CourtChatTheme.centeredText(this,
+                "투표가 반영되었어요", 14, CourtChatTheme.WHITE, true);
+        toast.setId(R.id.textVoteToast);
+        toast.setPadding(dp(22), dp(13), dp(22), dp(13));
+        toast.setBackground(CourtChatTheme.panel(this, false));
+        toast.setVisibility(View.GONE);
+        FrameLayout.LayoutParams toastLp = new FrameLayout.LayoutParams(-2, -2,
+                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        toastLp.bottomMargin = dp(110);
+        screen.addView(toast, toastLp);
+
+        setContentView(screen);
+        InsetsHelper.applySystemBarsAndIme(root);
+        CourtChatTheme.enterSequential(root, back, title, subtitle, divider,
+                symbol, intro, hint, overview, situation, sideA, sideB);
+    }
+
+    private LinearLayout verticalCard() {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(20), dp(19), dp(20), dp(20));
+        panel.setBackground(CourtChatTheme.panel(this, false));
+        return panel;
+    }
+
+    private LinearLayout addContentCard(LinearLayout parent, String label,
+                                        int accentColor, int topMargin) {
+        LinearLayout card = verticalCard();
+        parent.addView(card, withTop(topMargin));
+        card.addView(CourtChatTheme.text(this, label, 15, accentColor, true));
+        return card;
+    }
+
+    private TextView bodyText(LinearLayout card, int id) {
+        TextView value = CourtChatTheme.text(this, "", 15, CourtChatTheme.WHITE, false);
+        value.setId(id);
+        value.setLineSpacing(dp(5), 1f);
+        card.addView(value, withTop(13));
+        return value;
+    }
+
+    private TextView moreLink(LinearLayout card, int id) {
+        TextView more = CourtChatTheme.text(this, "자세히 보기", 13,
+                CourtChatTheme.GOLD, true);
+        more.setId(id);
+        more.setClickable(true);
+        more.setGravity(Gravity.END);
+        more.setVisibility(View.GONE);
+        card.addView(more, withTop(10));
+        return more;
+    }
+
+    private TextView actionButton(String text, int textColor, int background) {
+        TextView button = CourtChatTheme.centeredText(this, text, 15, textColor, true);
+        button.setClickable(true);
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(background);
+        shape.setStroke(dp(1), textColor);
+        shape.setCornerRadius(dp(20));
+        button.setBackground(shape);
+        return button;
+    }
+
+    private LinearLayout.LayoutParams withTop(int dpTop) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(dpTop);
+        return lp;
+    }
+
+    private int dp(float value) {
+        return CourtChatTheme.dp(this, value);
     }
 
     // ==========================================
@@ -395,12 +629,28 @@ public class CourtVoteActivity extends AppCompatActivity {
         CourtPost post = currentPost;
         post.myVote = savedVote;
 
+        // 내가 속한 커플이 생성한 블랙홀은 투표 요청 대신 은하계 안내 표시.
+        // 다른 사람의 재판은 기존 문구를 그대로 유지.
+        if (post.mine) {
+            introView.setText("두 분의 은하계가 삼켜지고 있어요");
+            introHintView.setVisibility(View.GONE);
+            introView.setPadding(0, 0, 0, dp(27));
+        } else {
+            introView.setText("서로 다른 마음을 들어주세요");
+            introHintView.setVisibility(View.VISIBLE);
+            introView.setPadding(0, 0, 0, 0);
+        }
+
         textTitle.setText(post.title);
         bindCollapsible(textSituation, toggleSituation, post.situation, SITUATION_COLLAPSED_LINES);
         bindCollapsible(textPositionA, toggleA, post.positionA, COLLAPSED_LINES);
         bindCollapsible(textPositionB, toggleB, post.positionB, COLLAPSED_LINES);
 
-        CourtUi.bindStatus(textStatus, post); // [sh]
+        // 화해 여부만 상태로 표시 (시간 제한과 마감 임박 상태 없음)
+        textStatus.setText(post.isResolved() ? "화해 완료" : "진행 중");
+        textStatus.setTextColor(post.isResolved()
+                ? CourtChatTheme.GOLD : CourtChatTheme.WHITE);
+        textStatus.setBackground(CourtChatTheme.tab(this, post.isResolved()));
 
         boolean voted =
                 savedVote != CourtPost.VOTE_NONE;
@@ -410,13 +660,12 @@ public class CourtVoteActivity extends AppCompatActivity {
 
         boolean showResult = voted || expired || mine;
 
-        layoutVoteButtons.setVisibility(
-                showResult ? View.GONE : View.VISIBLE
-        );
-
-        layoutResult.setVisibility(
-                showResult ? View.VISIBLE : View.GONE
-        );
+        boolean buttonsWereVisible = layoutVoteButtons.getVisibility() == View.VISIBLE;
+        boolean resultWasVisible = layoutResult.getVisibility() == View.VISIBLE;
+        layoutVoteButtons.setVisibility(showResult ? View.GONE : View.VISIBLE);
+        layoutResult.setVisibility(showResult ? View.VISIBLE : View.GONE);
+        if (!showResult && !buttonsWereVisible) reveal(layoutVoteButtons);
+        if (showResult && !resultWasVisible) reveal(layoutResult);
 
         boolean canVote =
                 voteLoaded
@@ -429,11 +678,10 @@ public class CourtVoteActivity extends AppCompatActivity {
         setDim(cardA, voted || expired);
         setDim(cardB, voted || expired);
 
-        btnReconcileGo.setVisibility(
-                mine && !post.isResolved()
-                        ? View.VISIBLE
-                        : View.GONE
-        );
+        boolean reconcileWasVisible = btnReconcileGo.getVisibility() == View.VISIBLE;
+        boolean canReconcile = mine && !post.isResolved();
+        btnReconcileGo.setVisibility(canReconcile ? View.VISIBLE : View.GONE);
+        if (canReconcile && !reconcileWasVisible) reveal(btnReconcileGo);
 
         if (showResult) {
 
@@ -466,11 +714,6 @@ public class CourtVoteActivity extends AppCompatActivity {
             }
         }
 
-        // [sh] 처음 내용이 채워질 때 한 번만 카드들이 차례로 나타남
-        if (!entered) {
-            entered = true;
-            CourtUi.enter(voteContent);
-        }
     }
 
     // ==========================================
@@ -540,6 +783,16 @@ public class CourtVoteActivity extends AppCompatActivity {
                 );
             });
         });
+    }
+
+    private void reveal(View view) {
+        view.animate().cancel();
+        view.setAlpha(0f);
+        view.setTranslationY(dp(13));
+        view.animate().alpha(1f).translationY(0f)
+                .setDuration(340L)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f))
+                .start();
     }
 
     private void shakeScreen() {

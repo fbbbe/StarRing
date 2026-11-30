@@ -50,12 +50,27 @@ public class CourtWriteActivity extends AppCompatActivity {
         });
         btnSend.setOnClickListener(v -> send());
 
-        // 기존 키보드 가림 보정/스크롤 로직을 그대로 유지
-        InsetsHelper.applyAndRevealFocused(
-                findViewById(R.id.writeRoot),
-                findViewById(R.id.writeScroll),
-                btnSend,
-                editTitle, editSituation, editMyPosition, editOtherPosition);
+        // 입력칸은 writeScroll 내부지만 제출 버튼은 스크롤 밖의 고정 footer에 있다.
+        // 버튼을 ScrollView의 자식으로 취급하는 스크롤 헬퍼를 사용하면
+        // IllegalArgumentException(자식 View 아님)으로 종료될 수 있으므로 제외한다.
+        // 시스템 바 및 키보드 높이만 root에 안전하게 반영한다.
+        InsetsHelper.applySystemBarsAndIme(findViewById(R.id.writeRoot));
+
+        // 키보드가 나타날 때는 ScrollView 안에 있는 입력칸만 화면으로 이동한다.
+        View.OnFocusChangeListener revealInput = (view, hasFocus) -> {
+            if (!hasFocus) return;
+            view.postDelayed(() -> {
+                if (!view.isAttachedToWindow()) return;
+                // requestRectangleOnScreen은 자식인 입력칸에서 호출하므로 안전하다.
+                android.graphics.Rect rect = new android.graphics.Rect(
+                        0, 0, view.getWidth(), view.getHeight());
+                view.requestRectangleOnScreen(rect, false);
+            }, 220L);
+        };
+        editTitle.setOnFocusChangeListener(revealInput);
+        editSituation.setOnFocusChangeListener(revealInput);
+        editMyPosition.setOnFocusChangeListener(revealInput);
+        editOtherPosition.setOnFocusChangeListener(revealInput);
     }
 
     /**
