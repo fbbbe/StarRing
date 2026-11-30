@@ -1,5 +1,7 @@
 package com.example.starring;
 
+import com.example.starring.common.CosmicTheme;
+
 import android.app.DatePickerDialog;
 
 import com.example.starring.common.BlackholeLock;
@@ -77,18 +79,18 @@ public class PlanetCreateActivity extends AppCompatActivity {
 
     private static final int MAX_PHOTOS = 100;
 
-    // 화면 색상 (연한 라벤더 계열)
-    private static final int C_BG = 0xFFF8F5FF;
-    private static final int C_BAR = 0xFFF1ECFC;
-    private static final int C_CARD = 0xF7FFFFFF;
-    private static final int C_LINE = 0xFFE7E0F8;
-    private static final int C_TEXT = 0xFF3F3A5A;
-    private static final int C_SUB = 0xFF8F89A8;
-    private static final int C_HINT = 0xFFB5B0C9;
-    private static final int C_ACCENT = 0xFF7F6BE0;
-    private static final int C_ACCENT_SOFT = 0xFFEFEAFF;
-    private static final int C_ACCENT_LINE = 0xFFD3C9F5;
-    private static final int C_DANGER = 0xFFD9707F;
+    // [sh] 화면 색상: 블랙홀·재판장·탈퇴·이름 변경과 같은 어두운 우주 톤 (common/CosmicTheme)
+    private static final int C_BG = CosmicTheme.INPUT;
+    private static final int C_BAR = CosmicTheme.BG_TOP;
+    private static final int C_CARD = CosmicTheme.PANEL;
+    private static final int C_LINE = CosmicTheme.LINE;
+    private static final int C_TEXT = CosmicTheme.WHITE;
+    private static final int C_SUB = CosmicTheme.MUTED;
+    private static final int C_HINT = CosmicTheme.HINT;
+    private static final int C_ACCENT = CosmicTheme.ACCENT;
+    private static final int C_ACCENT_SOFT = CosmicTheme.ACCENT_SOFT;
+    private static final int C_ACCENT_LINE = CosmicTheme.ACCENT_LINE;
+    private static final int C_DANGER = CosmicTheme.DANGER;
 
     private static final String[] PLANET_ASSETS = {
             "planet_01",
@@ -186,7 +188,7 @@ public class PlanetCreateActivity extends AppCompatActivity {
         existingPlanetId = getIntent()
                 .getStringExtra(EXTRA_PLANET_ID);
 
-        SpaceBackdrop.applyLightWindow(this);
+        CosmicTheme.applyDarkWindow(this); // [sh] 어두운 우주 톤
 
         Calendar now = Calendar.getInstance();
         monthYear = now.get(Calendar.YEAR);
@@ -593,11 +595,12 @@ public class PlanetCreateActivity extends AppCompatActivity {
 
         btnComplete.setGravity(Gravity.CENTER);
 
+        // [sh] 재판장 주 버튼과 같은 보라 그라데이션
         GradientDrawable doneBg = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0xFF9C8CF0, 0xFFB79BF2}
+                CosmicTheme.PRIMARY_GRADIENT
         );
-        doneBg.setCornerRadius(dp(30));
+        doneBg.setCornerRadius(dp(23));
         btnComplete.setBackground(doneBg);
 
         LinearLayout.LayoutParams doneParams =
@@ -617,7 +620,7 @@ public class PlanetCreateActivity extends AppCompatActivity {
         FrameLayout frame = new FrameLayout(this);
 
         frame.addView(
-                new SpaceBackdrop(this),
+                new CosmicTheme.Starfield(this), // [sh] 재판장·탈퇴·이름 변경과 같은 별 배경
                 new FrameLayout.LayoutParams(-1, -1)
         );
 

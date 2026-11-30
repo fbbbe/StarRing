@@ -1,6 +1,8 @@
 
 package com.example.starring;
 
+import com.example.starring.common.CosmicTheme;
+
 import android.app.Activity;
 
 import com.example.starring.common.BlackholeLock;
@@ -60,15 +62,18 @@ public class PlanetDetailActivity extends Activity {
 
     private static final int MAX_CAPTION = 300;
 
-    // 화면 색상 (행성 생성 화면과 같은 연한 라벤더 계열)
-    private static final int C_CARD = 0xF7FFFFFF;
-    private static final int C_LINE = 0xFFE7E0F8;
-    private static final int C_TEXT = 0xFF3F3A5A;
-    private static final int C_SUB = 0xFF8F89A8;
-    private static final int C_ACCENT = 0xFF7F6BE0;
-    private static final int C_ACCENT_SOFT = 0xFFEFEAFF;
-    private static final int C_ACCENT_LINE = 0xFFD3C9F5;
-    private static final int C_BG = 0xFFF8F5FF;
+    // [sh] 화면 색상: 블랙홀·재판장·탈퇴·이름 변경과 같은 어두운 우주 톤 (common/CosmicTheme)
+    private static final int C_CARD = CosmicTheme.PANEL;
+    private static final int C_LINE = CosmicTheme.LINE;
+    private static final int C_TEXT = CosmicTheme.WHITE;
+    private static final int C_SUB = CosmicTheme.MUTED;
+    private static final int C_ACCENT = CosmicTheme.ACCENT;
+    private static final int C_ACCENT_SOFT = CosmicTheme.ACCENT_SOFT;
+    private static final int C_ACCENT_LINE = CosmicTheme.ACCENT_LINE;
+    private static final int C_BG = CosmicTheme.INPUT;
+    // [sh] 밝은 다이얼로그(StarRing.LightDialog) 안 글자는 예전 색 그대로
+    private static final int D_TEXT = 0xFF3F3A5A;
+    private static final int D_ACCENT = 0xFF7F6BE0;
 
     private final FirebaseFirestore db =
             FirebaseFirestore.getInstance();
@@ -160,7 +165,7 @@ public class PlanetDetailActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        SpaceBackdrop.applyLightWindow(this);
+        CosmicTheme.applyDarkWindow(this); // [sh] 어두운 우주 톤
 
         browseMode = getIntent().getBooleanExtra(EXTRA_BROWSE_MODE, false);
         if (browseMode) {
@@ -363,7 +368,7 @@ public class PlanetDetailActivity extends Activity {
 
         GradientDrawable editBg = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0xFF9C8CF0, 0xFFB79BF2}
+                CosmicTheme.PRIMARY_GRADIENT /* [sh] 재판장 주 버튼 색 */
         );
         editBg.setCornerRadius(dp(26));
         btnEdit.setBackground(editBg);
@@ -682,7 +687,7 @@ public class PlanetDetailActivity extends Activity {
         FrameLayout frame = new FrameLayout(this);
 
         frame.addView(
-                new SpaceBackdrop(this),
+                new CosmicTheme.Starfield(this), // [sh] 재판장·탈퇴·이름 변경과 같은 별 배경
                 new FrameLayout.LayoutParams(-1, -1)
         );
 
@@ -715,7 +720,7 @@ public class PlanetDetailActivity extends Activity {
 
             GradientDrawable bg = new GradientDrawable(
                     GradientDrawable.Orientation.LEFT_RIGHT,
-                    new int[]{0xFF9C8CF0, 0xFFB79BF2}
+                    CosmicTheme.PRIMARY_GRADIENT /* [sh] 재판장 주 버튼 색 */
             );
             bg.setCornerRadius(dp(19));
             tab.setBackground(bg);
@@ -1666,7 +1671,7 @@ public class PlanetDetailActivity extends Activity {
             ball.setColors(t.planet);
 
             if (i == current) {
-                ball.setStroke(dp(3), C_ACCENT);
+                ball.setStroke(dp(3), D_ACCENT);
             }
 
             View preview = new View(this);
@@ -1679,7 +1684,7 @@ public class PlanetDetailActivity extends Activity {
 
             TextView name = makeText(
                     t.name, 13,
-                    i == current ? C_ACCENT : C_TEXT,
+                    i == current ? D_ACCENT : D_TEXT,
                     i == current
             );
 
