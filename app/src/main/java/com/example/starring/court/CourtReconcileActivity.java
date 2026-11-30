@@ -14,6 +14,7 @@ import java.time.LocalDate;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.starring.R;
+import com.example.starring.common.InsetsHelper;
 import com.google.firebase.Timestamp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
@@ -96,6 +97,13 @@ public class CourtReconcileActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
 
         setContentView(R.layout.activity_court_reconcile);
+
+        // [sh] 키보드 가림 수정: 시스템바+키보드 여백, 느낀 점 입력칸~제출 버튼이 보이게 스크롤
+        InsetsHelper.applyAndRevealFocused(
+                findViewById(R.id.reconcileRoot),
+                findViewById(R.id.reconcileScroll),
+                findViewById(R.id.btnSubmit),
+                findViewById(R.id.editLesson));
 
         // [sh] 화면 진입 시 내용 블록이 차례로 나타남
         CourtUi.enter(findViewById(R.id.reconcileContent));

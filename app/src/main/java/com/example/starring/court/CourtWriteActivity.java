@@ -9,6 +9,7 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.starring.R;
+import com.example.starring.common.InsetsHelper;
 
 public class CourtWriteActivity extends AppCompatActivity {
 
@@ -47,6 +48,13 @@ public class CourtWriteActivity extends AppCompatActivity {
         });
 
         btnSend.setOnClickListener(v -> send());
+
+        // [sh] 키보드 가림 수정: 시스템바+키보드 여백, 포커스된 입력칸~전송 버튼이 보이게 스크롤
+        InsetsHelper.applyAndRevealFocused(
+                findViewById(R.id.writeRoot),
+                findViewById(R.id.writeScroll),
+                btnSend,
+                editTitle, editSituation, editMyPosition, editOtherPosition);
     }
 
     private void send() {

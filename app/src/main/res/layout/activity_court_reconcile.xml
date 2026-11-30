@@ -8,10 +8,11 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
+    <!-- [sh] 키보드 가림 수정: fitsSystemWindows 대신 코드에서 시스템바+키보드 inset 적용 (InsetsHelper) -->
     <LinearLayout
+        android:id="@+id/reconcileRoot"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:fitsSystemWindows="true"
         android:orientation="vertical">
 
         <!-- 상단바 -->
@@ -43,6 +44,7 @@
         </LinearLayout>
 
         <ScrollView
+            android:id="@+id/reconcileScroll"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"

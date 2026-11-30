@@ -37,7 +37,8 @@
         <!-- 블랙홀 생성 -->
         <activity
             android:name=".court.CourtWriteActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" /> <!-- [sh] 키보드 가림 수정 -->
 
         <!-- 우주 재판장 투표 -->
         <activity
@@ -50,7 +51,8 @@
 
         <!-- 화해 -->
         <activity android:name=".court.CourtReconcileActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" /> <!-- [sh] 키보드 가림 수정 -->
 
         <!-- 로그인 -->
         <activity

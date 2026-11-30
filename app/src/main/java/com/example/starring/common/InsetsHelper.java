@@ -45,6 +45,29 @@ public final class InsetsHelper {
     }
 
     /**
+     * [sh] 키보드 가림 수정: root에 시스템바+키보드 inset padding을 넣고,
+     * inputs 중 포커스가 있는 입력칸부터 last(전송 버튼 등)까지 보이도록
+     * 포커스가 올 때와 키보드 높이가 바뀔 때마다 scroll을 스크롤한다.
+     */
+    public static void applyAndRevealFocused(View root, ScrollView scroll, View last,
+                                             View... inputs) {
+        Runnable reveal = () -> {
+            for (View input : inputs) {
+                if (input.hasFocus()) {
+                    scrollIntoView(scroll, input, last);
+                    return;
+                }
+            }
+        };
+        applySystemBarsAndIme(root, reveal);
+        for (View input : inputs) {
+            input.setOnFocusChangeListener((v, hasFocus) -> {
+                if (hasFocus) v.post(reveal);
+            });
+        }
+    }
+
+    /**
      * [sh] 키보드 가림 수정: first(입력칸) 위쪽부터 last(버튼 등) 아래쪽까지가
      * ScrollView의 보이는 영역 안에 들어오도록 스크롤한다.
      * 둘 다 못 넣을 만큼 좁으면 first가 보이는 쪽을 우선한다.
