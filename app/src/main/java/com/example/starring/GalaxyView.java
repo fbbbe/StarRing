@@ -133,6 +133,10 @@ public class GalaxyView extends View {
     private static final float MIN_ZOOM = 0.3f;
     private static final float MAX_ZOOM = 4f;
 
+    // 애기별/큰 별 크기만 천천히 줌: 2배 줌 시 약 1.16배 (배경 약 1.12배).
+    // 별의 위치와 드래그 이동량은 기존 카메라 zoom/offset을 그대로 사용.
+    private static final float STAR_ZOOM_POWER = 0.22f;
+
     // 배경 레이어와 동일한 카메라를 공유한다.
     public interface OnCameraStateChangedListener {
         void onCameraStateChanged(float offsetX, float offsetY, float zoom);
@@ -953,6 +957,7 @@ public class GalaxyView extends View {
 
         float centerX = getWidth() / 2f;
         float centerY = getHeight() / 2f;
+        float starSizeZoom = (float) Math.pow(zoom, STAR_ZOOM_POWER);
 
         for (Star star : stars) {
 
@@ -964,8 +969,8 @@ public class GalaxyView extends View {
 
 
 
-            // 애기별과 큰 별은 크기 고정
-            float size = star.size * density;
+            // 애기별/큰 별은 위치는 원래대로, 표시 크기만 약하게 줌 적용.
+            float size = star.size * density * starSizeZoom;
             float half = size / 2f;
 
             if (x + half < 0 ||
