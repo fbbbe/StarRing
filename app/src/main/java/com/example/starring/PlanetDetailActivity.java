@@ -7,8 +7,13 @@ import android.app.Activity;
 
 import com.example.starring.common.BlackholeLock;
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.app.DatePickerDialog;
 import android.graphics.Color;
+import android.graphics.Matrix;
+import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.Typeface;
 import android.util.TypedValue;
 import android.widget.ImageButton;
@@ -18,6 +23,10 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
+import android.view.Window;
+import android.view.WindowManager;
+import android.view.ViewConfiguration;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
@@ -100,6 +109,15 @@ public class PlanetDetailActivity extends Activity {
     private FrameLayout planetFrame;
 
     private ImageView previewImage;
+    private TextView previewCounter;
+
+    // 상단 사진을 누르면 열리는 전체 화면 뷰어
+    private Dialog photoViewerDialog;
+    private ZoomablePhotoView viewerImage;
+    private TextView viewerCounter;
+    private TextView viewerCaption;
+    private TextView viewerDate;
+
     private TextView textCaption;
     private TextView textDate;
     private TextView textCount;
@@ -329,7 +347,21 @@ public class PlanetDetailActivity extends Activity {
                 dp(18), dp(12)
         );
 
-        galleryPage.addView(previewImage, previewParams);
+        // 큰 사진을 스와이프할 수 있도록 사진 번호를 겹쳐 표시
+        FrameLayout previewContainer = new FrameLayout(this);
+        previewContainer.addView(previewImage,
+                new FrameLayout.LayoutParams(-1, -1));
+
+        previewCounter = makeText("", 12, C_TEXT, true);
+        previewCounter.setGravity(Gravity.CENTER);
+        previewCounter.setPadding(dp(11), dp(5), dp(11), dp(5));
+        previewCounter.setBackground(rounded(0xD91C1737, C_LINE, 1, 20));
+        FrameLayout.LayoutParams countParams = new FrameLayout.LayoutParams(
+                -2, -2, Gravity.END | Gravity.BOTTOM);
+        countParams.setMargins(0, 0, dp(18), dp(18));
+        previewContainer.addView(previewCounter, countParams);
+        galleryPage.addView(previewContainer, previewParams);
+        setupPreviewGestures();
 
         // 설명
         textCaption = makeText(
@@ -1317,7 +1349,12 @@ public class PlanetDetailActivity extends Activity {
         if (selectedIndex < 0
                 || selectedIndex >= photos.size()) {
 
+            Glide.with(this).clear(previewImage);
             previewImage.setImageDrawable(null);
+            if (previewCounter != null) previewCounter.setVisibility(View.GONE);
+            if (photoViewerDialog != null && photoViewerDialog.isShowing()) {
+                photoViewerDialog.dismiss();
+            }
 
             textCaption.setText(
                     "등록된 사진이 없습니다."
@@ -1335,6 +1372,13 @@ public class PlanetDetailActivity extends Activity {
                 .load(item.url)
                 .fitCenter()
                 .into(previewImage);
+
+        if (previewCounter != null) {
+            int position = galleryPositionOf(selectedIndex);
+            previewCounter.setText((position + 1) + " / " + photos.size());
+            previewCounter.setVisibility(View.VISIBLE);
+        }
+        updatePhotoViewer();
 
         textCaption.setText(
                 item.caption
@@ -1355,150 +1399,459 @@ public class PlanetDetailActivity extends Activity {
     }
 
     // ==========================================
+    // 갤러리 사진 스와이프 및 전체 화면 뷰어
+    // ==========================================
+
+    // 하단 썸네일 목록의 표시 순서(날짜 최신순) 그대로 다음 사진으로 이동.
+    private ArrayList<Integer> galleryOrder() {
+        ArrayList<Integer> order = new ArrayList<>();
+        if (adapter != null) {
+            for (Row row : adapter.rows) {
+                if (!row.header) order.add(row.photoIndex);
+            }
+        }
+        if (order.isEmpty()) {
+            for (int i = 0; i < photos.size(); i++) order.add(i);
+        }
+        return order;
+    }
+
+    private int galleryPositionOf(int photoIndex) {
+        int result = galleryOrder().indexOf(photoIndex);
+        return Math.max(0, result);
+    }
+
+    /** step = 1: 다음(왼쪽으로 밀기), -1: 이전(오른쪽으로 밀기) */
+    private void moveSelectedPhoto(int step) {
+        if (photos.isEmpty() || selectedIndex < 0) return;
+        ArrayList<Integer> order = galleryOrder();
+        int current = order.indexOf(selectedIndex);
+        int target = current + step;
+        if (current < 0 || target < 0 || target >= order.size()) return;
+
+        selectPhoto(order.get(target)); // 설명·날짜·썸네일·뷰어를 한꺼번에 갱신
+
+        if (photoViewerDialog != null && photoViewerDialog.isShowing()
+                && viewerImage != null) {
+            viewerImage.animate().cancel();
+            viewerImage.setAlpha(0.55f);
+            viewerImage.animate().alpha(1f).setDuration(160).start();
+        } else if (previewImage != null) {
+            previewImage.animate().cancel();
+            previewImage.setAlpha(0.65f);
+            previewImage.animate().alpha(1f).setDuration(160).start();
+        }
+    }
+
+    /** 스크롤 가능한 갤러리 안에서 수평 이동만 사진 전환으로 처리. */
+    private void setupPreviewGestures() {
+        final float[] down = new float[2];
+        final int slop = ViewConfiguration.get(this).getScaledTouchSlop();
+        previewImage.setClickable(true);
+        previewImage.setContentDescription("사진 확대 보기. 좌우로 스와이프하면 사진 이동");
+        previewImage.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    down[0] = event.getX();
+                    down[1] = event.getY();
+                    return true;
+
+                case MotionEvent.ACTION_MOVE:
+                    float dx = event.getX() - down[0];
+                    float dy = event.getY() - down[1];
+                    // 세로로 움직이면 부모 스크롤이 동작하도록 둠
+                    if (Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) * 1.3f) {
+                        v.getParent().requestDisallowInterceptTouchEvent(true);
+                    } else if (Math.abs(dy) > slop) {
+                        v.getParent().requestDisallowInterceptTouchEvent(false);
+                    }
+                    return true;
+
+                case MotionEvent.ACTION_UP:
+                    float distanceX = event.getX() - down[0];
+                    float distanceY = event.getY() - down[1];
+                    if (Math.abs(distanceX) >= dp(56)
+                            && Math.abs(distanceX) > Math.abs(distanceY) * 1.25f) {
+                        moveSelectedPhoto(distanceX < 0 ? 1 : -1);
+                    } else if (Math.abs(distanceX) < slop * 2
+                            && Math.abs(distanceY) < slop * 2) {
+                        v.performClick();
+                        openPhotoViewer();
+                    }
+                    return true;
+
+                case MotionEvent.ACTION_CANCEL:
+                    return true;
+            }
+            return false;
+        });
+    }
+
+    /** 추가 Activity나 XML 없이 전체 화면 이미지, 설명, 날짜를 보여준다. */
+    private void openPhotoViewer() {
+        if (selectedIndex < 0 || selectedIndex >= photos.size()) return;
+        if (photoViewerDialog != null && photoViewerDialog.isShowing()) return;
+
+        final int background = 0xFF0B091D;
+        Dialog dialog = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        photoViewerDialog = dialog;
+
+        FrameLayout frame = new FrameLayout(this);
+        frame.setBackgroundColor(background);
+        frame.addView(new CosmicTheme.Starfield(this),
+                new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout screen = new LinearLayout(this);
+        screen.setOrientation(LinearLayout.VERTICAL);
+        frame.addView(screen, new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout topBar = new LinearLayout(this);
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
+        topBar.setPadding(dp(19), dp(13), dp(19), dp(13));
+        topBar.setBackgroundColor(0xB51B1537);
+        screen.addView(topBar, new LinearLayout.LayoutParams(-1, dp(66)));
+
+        TextView close = makeText("✕", 24, C_TEXT, false);
+        close.setGravity(Gravity.CENTER);
+        close.setContentDescription("확대 사진 닫기");
+        topBar.addView(close, new LinearLayout.LayoutParams(dp(42), -1));
+        close.setOnClickListener(v -> dialog.dismiss());
+
+        TextView heading = makeText("추억 사진", 18, 0xFFFFD97A, true);
+        LinearLayout.LayoutParams headingLp = new LinearLayout.LayoutParams(0, -2, 1f);
+        headingLp.leftMargin = dp(8);
+        topBar.addView(heading, headingLp);
+
+        viewerCounter = makeText("", 14, C_SUB, true);
+        viewerCounter.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        topBar.addView(viewerCounter, new LinearLayout.LayoutParams(-2, -2));
+
+        // 중앙의 사진은 좌우 스와이프 / 두 손가락 확대(최대 4배) 가능
+        viewerImage = new ZoomablePhotoView(this);
+        viewerImage.setContentDescription("확대 사진. 한 손가락으로 좌우 스와이프하면 다음 사진");
+        viewerImage.setOnPhotoSwipeListener(this::moveSelectedPhoto);
+        LinearLayout.LayoutParams imageLp = new LinearLayout.LayoutParams(-1, 0, 1f);
+        imageLp.setMargins(dp(9), dp(8), dp(9), dp(6));
+        screen.addView(viewerImage, imageLp);
+
+        LinearLayout information = new LinearLayout(this);
+        information.setOrientation(LinearLayout.VERTICAL);
+        information.setPadding(dp(24), dp(18), dp(24), dp(24));
+        information.setBackgroundColor(0xE61B1537);
+        screen.addView(information, new LinearLayout.LayoutParams(-1, -2));
+
+        viewerCaption = makeText("", 16, C_TEXT, false);
+        viewerCaption.setMaxLines(5);
+        viewerCaption.setLineSpacing(dp(4), 1f);
+        information.addView(viewerCaption);
+
+        viewerDate = makeText("", 13, 0xFFFFD97A, false);
+        LinearLayout.LayoutParams dateLp = new LinearLayout.LayoutParams(-1, -2);
+        dateLp.topMargin = dp(11);
+        information.addView(viewerDate, dateLp);
+
+        TextView hint = makeText("좌우로 넘기기  ·  두 손가락으로 확대", 11, C_SUB, false);
+        hint.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams hintLp = new LinearLayout.LayoutParams(-1, -2);
+        hintLp.topMargin = dp(18);
+        information.addView(hint, hintLp);
+
+        dialog.setContentView(frame);
+        dialog.setOnDismissListener(d -> {
+            if (photoViewerDialog == dialog) {
+                photoViewerDialog = null;
+                viewerImage = null;
+                viewerCaption = null;
+                viewerDate = null;
+                viewerCounter = null;
+            }
+        });
+        dialog.show();
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT);
+            window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        }
+        updatePhotoViewer();
+    }
+
+    /** 사진 정보나 선택된 사진이 바뀌어도 확대 화면을 최신 상태로 갱신. */
+    private void updatePhotoViewer() {
+        if (photoViewerDialog == null || !photoViewerDialog.isShowing()
+                || viewerImage == null || viewerCaption == null) return;
+        if (selectedIndex < 0 || selectedIndex >= photos.size()) {
+            photoViewerDialog.dismiss();
+            return;
+        }
+
+        PhotoItem item = photos.get(selectedIndex);
+        viewerCounter.setText((galleryPositionOf(selectedIndex) + 1)
+                + " / " + photos.size());
+        viewerCaption.setText(item.caption == null || item.caption.trim().isEmpty()
+                ? "사진 설명이 없습니다." : item.caption);
+        viewerDate.setText(item.date == null || item.date.isEmpty()
+                ? "날짜 정보 없음" : item.date);
+        // 새 사진으로 이동할 때마다 확대/이동 위치 초기화
+        Glide.with(this).load(item.url).fitCenter().into(viewerImage);
+        viewerImage.resetZoom();
+    }
+
+    /** 이미지가 확대된 상태에서는 드래그로 이동, 기본 크기에서는 좌우 스와이프. */
+    private static final class ZoomablePhotoView extends ImageView {
+        interface SwipeListener { void onSwipe(int step); }
+
+        private final Matrix matrix = new Matrix();
+        private final ScaleGestureDetector scaleDetector;
+        private SwipeListener swipeListener;
+        private float zoom = 1f;
+        private float downX, downY, lastX, lastY;
+        private boolean multiTouch;
+        private final float swipeThreshold;
+
+        ZoomablePhotoView(android.content.Context context) {
+            super(context);
+            setScaleType(ScaleType.MATRIX);
+            setClickable(true);
+            swipeThreshold = 60f * getResources().getDisplayMetrics().density;
+            scaleDetector = new ScaleGestureDetector(context,
+                    new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                        @Override
+                        public boolean onScale(ScaleGestureDetector detector) {
+                            float target = Math.max(1f,
+                                    Math.min(4f, zoom * detector.getScaleFactor()));
+                            if (Math.abs(target - zoom) < 0.0001f) return true;
+                            matrix.postScale(target / zoom, target / zoom,
+                                    detector.getFocusX(), detector.getFocusY());
+                            zoom = target;
+                            constrainMatrix();
+                            setImageMatrix(matrix);
+                            return true;
+                        }
+                    });
+        }
+
+        void setOnPhotoSwipeListener(SwipeListener listener) {
+            swipeListener = listener;
+        }
+
+        @Override
+        public void setImageDrawable(Drawable drawable) {
+            super.setImageDrawable(drawable);
+            // Glide가 비동기로 이미지를 표시하는 시점에 FitCenter를 다시 계산
+            if (getWidth() > 0 && getHeight() > 0) post(this::resetZoom);
+        }
+
+        @Override
+        protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+            super.onSizeChanged(w, h, oldw, oldh);
+            resetZoom();
+        }
+
+        void resetZoom() {
+            Drawable drawable = getDrawable();
+            if (drawable == null || getWidth() <= 0 || getHeight() <= 0
+                    || drawable.getIntrinsicWidth() <= 0 || drawable.getIntrinsicHeight() <= 0) {
+                return;
+            }
+            float imageWidth = drawable.getIntrinsicWidth();
+            float imageHeight = drawable.getIntrinsicHeight();
+            float baseScale = Math.min(getWidth() / imageWidth, getHeight() / imageHeight);
+            matrix.reset();
+            matrix.postScale(baseScale, baseScale);
+            matrix.postTranslate((getWidth() - imageWidth * baseScale) / 2f,
+                    (getHeight() - imageHeight * baseScale) / 2f);
+            zoom = 1f;
+            setImageMatrix(matrix);
+        }
+
+        private void constrainMatrix() {
+            Drawable drawable = getDrawable();
+            if (drawable == null || drawable.getIntrinsicWidth() <= 0) return;
+            RectF rect = new RectF(0, 0,
+                    drawable.getIntrinsicWidth(), drawable.getIntrinsicHeight());
+            matrix.mapRect(rect);
+            float shiftX = 0f, shiftY = 0f;
+            if (rect.width() <= getWidth()) shiftX = getWidth() / 2f - rect.centerX();
+            else if (rect.left > 0) shiftX = -rect.left;
+            else if (rect.right < getWidth()) shiftX = getWidth() - rect.right;
+            if (rect.height() <= getHeight()) shiftY = getHeight() / 2f - rect.centerY();
+            else if (rect.top > 0) shiftY = -rect.top;
+            else if (rect.bottom < getHeight()) shiftY = getHeight() - rect.bottom;
+            matrix.postTranslate(shiftX, shiftY);
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent event) {
+            scaleDetector.onTouchEvent(event);
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    downX = lastX = event.getX();
+                    downY = lastY = event.getY();
+                    multiTouch = false;
+                    return true;
+
+                case MotionEvent.ACTION_POINTER_DOWN:
+                    multiTouch = true;
+                    return true;
+
+                case MotionEvent.ACTION_MOVE:
+                    if (event.getPointerCount() == 1
+                            && zoom > 1.01f && !scaleDetector.isInProgress()) {
+                        matrix.postTranslate(event.getX() - lastX,
+                                event.getY() - lastY);
+                        constrainMatrix();
+                        setImageMatrix(matrix);
+                    }
+                    lastX = event.getX();
+                    lastY = event.getY();
+                    return true;
+
+                case MotionEvent.ACTION_UP:
+                    if (!multiTouch && zoom <= 1.01f) {
+                        float dx = event.getX() - downX;
+                        float dy = event.getY() - downY;
+                        if (Math.abs(dx) >= swipeThreshold
+                                && Math.abs(dx) > Math.abs(dy) * 1.3f
+                                && swipeListener != null) {
+                            swipeListener.onSwipe(dx < 0 ? 1 : -1);
+                        } else if (Math.abs(dx) < swipeThreshold / 3f
+                                && Math.abs(dy) < swipeThreshold / 3f) {
+                            performClick();
+                        }
+                    }
+                    if (zoom <= 1.01f) resetZoom();
+                    return true;
+
+                case MotionEvent.ACTION_CANCEL:
+                    return true;
+            }
+            return true;
+        }
+
+        @Override
+        public boolean performClick() {
+            super.performClick();
+            return true;
+        }
+    }
+
+    // ==========================================
     // 사진 정보 수정 창
     // ==========================================
 
     private void openEditDialog() {
 
-        // [sh] 블랙홀 잠금: 보기만 허용, 사진 편집 막음
+        // 기존 블랙홀 잠금과 사진 수정 권한 검사 유지
         if (BlackholeLock.blockIfLocked(this)) return;
 
-        if (saving
-                || selectedIndex < 0
-                || selectedIndex >= photos.size()) {
+        if (saving || selectedIndex < 0 || selectedIndex >= photos.size()) {
             return;
         }
 
         PhotoItem item = photos.get(selectedIndex);
 
+        // 사진 수정 팝업에서만 사용하는 어두운 우주 테마
+        final int dialogBg = 0xFF1B1537;
+        final int inputBg = 0xFF302A4C;
+        final int outline = 0xFF655886;
+        final int white = 0xFFF6F1FF;
+        final int muted = 0xFFB9B0D4;
+        final int gold = 0xFFFFD97A;
+        final int lavender = 0xFFAF9BFA;
+
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(23), dp(22), dp(23), dp(22));
+        // 다이얼로그 바깥 카드에만 배경/테두리를 적용한다.
+        // 내부 콘텐츠 배경을 없애 이중 박스가 생기지 않게 한다.
 
-        content.setPadding(
-                dp(22), dp(12),
-                dp(22), dp(8)
-        );
+        TextView title = makeText("사진 정보 수정", 22, gold, true);
+        content.addView(title);
 
-        TextView captionLabel = makeText(
-                "사진 설명",
-                15,
-                C_TEXT,
-                true
-        );
+        TextView subtitle = makeText(
+                "소중한 추억의 설명과 날짜를 변경해 주세요.", 12, muted, false);
+        LinearLayout.LayoutParams subtitleParams =
+                new LinearLayout.LayoutParams(-1, -2);
+        subtitleParams.topMargin = dp(7);
+        subtitleParams.bottomMargin = dp(25);
+        content.addView(subtitle, subtitleParams);
 
+        TextView captionLabel = makeText("사진 설명", 14, white, true);
         content.addView(captionLabel);
 
         EditText editCaption = new EditText(this);
-
         editCaption.setText(item.caption);
         editCaption.setHint("사진 설명을 입력해주세요.");
-        editCaption.setTextSize(16);
+        editCaption.setTextSize(15);
+        editCaption.setTextColor(white);
+        editCaption.setHintTextColor(0xFF9D93B9);
+        editCaption.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        editCaption.setGravity(Gravity.TOP | Gravity.START);
         editCaption.setMinLines(2);
         editCaption.setMaxLines(4);
+        editCaption.setPadding(dp(16), dp(15), dp(16), dp(15));
+        editCaption.setBackground(rounded(inputBg, outline, 1, 16));
+        editCaption.setFilters(new InputFilter[]{
+                new InputFilter.LengthFilter(MAX_CAPTION)
+        });
+        LinearLayout.LayoutParams captionParams =
+                new LinearLayout.LayoutParams(-1, dp(112));
+        captionParams.topMargin = dp(11);
+        content.addView(editCaption, captionParams);
 
-        editCaption.setFilters(
-                new InputFilter[]{
-                        new InputFilter.LengthFilter(
-                                MAX_CAPTION
-                        )
-                }
-        );
-
-        content.addView(editCaption);
-
-        TextView dateLabel = makeText(
-                "사진 날짜",
-                15,
-                C_TEXT,
-                true
-        );
-
-        LinearLayout.LayoutParams labelParams =
+        TextView dateLabel = makeText("사진 날짜", 14, white, true);
+        LinearLayout.LayoutParams dateLabelParams =
                 new LinearLayout.LayoutParams(-1, -2);
+        dateLabelParams.topMargin = dp(22);
+        content.addView(dateLabel, dateLabelParams);
 
-        labelParams.topMargin = dp(18);
-
-        content.addView(dateLabel, labelParams);
-
-        final String[] selectedDate = {
-                item.date
-        };
-
+        final String[] selectedDate = {item.date};
         TextView dateButton = makeText(
-                item.date,
-                16,
-                C_ACCENT,
-                true
-        );
-
-        dateButton.setPadding(
-                dp(12), dp(16),
-                dp(12), dp(16)
-        );
-
-        dateButton.setBackground(
-                rounded(C_BG, C_LINE, 1, 14)
-        );
-
+                item.date == null || item.date.isEmpty()
+                        ? "날짜 선택하기" : item.date,
+                16, lavender, true);
+        dateButton.setGravity(Gravity.CENTER_VERTICAL);
+        dateButton.setPadding(dp(16), 0, dp(16), 0);
+        dateButton.setBackground(rounded(inputBg, outline, 1, 16));
+        dateButton.setClickable(true);
+        dateButton.setContentDescription("사진 날짜 선택");
         LinearLayout.LayoutParams dateParams =
-                new LinearLayout.LayoutParams(
-                        -1, -2
-                );
-
-        dateParams.topMargin = dp(8);
-
+                new LinearLayout.LayoutParams(-1, dp(55));
+        dateParams.topMargin = dp(11);
         content.addView(dateButton, dateParams);
 
         dateButton.setOnClickListener(v -> {
-
             Calendar calendar = Calendar.getInstance();
-
             try {
-
-                String[] parts =
-                        selectedDate[0].split("-");
-
-                calendar.set(
-                        Integer.parseInt(parts[0]),
+                String[] parts = selectedDate[0].split("-");
+                calendar.set(Integer.parseInt(parts[0]),
                         Integer.parseInt(parts[1]) - 1,
-                        Integer.parseInt(parts[2])
-                );
-
+                        Integer.parseInt(parts[2]));
             } catch (Exception ignored) {
-                // 날짜가 없으면 오늘 날짜를 표시
+                // 날짜가 없거나 잘못된 경우 오늘 날짜 선택
             }
 
-            DatePickerDialog picker =
-                    new DatePickerDialog(
-                            this,
-                            R.style.StarRing_LightDialog,
-                            (view, year, month, day) -> {
+            // 밝은 StarRing_LightDialog 대신 안드로이드의 어두운 날짜 선택 테마
+            DatePickerDialog picker = new DatePickerDialog(
+                    this,
+                    android.R.style.Theme_Material_Dialog_Alert,
+                    (view, year, month, day) -> {
+                        selectedDate[0] = String.format(Locale.US,
+                                "%04d-%02d-%02d", year, month + 1, day);
+                        dateButton.setText(selectedDate[0]);
+                    },
+                    calendar.get(Calendar.YEAR),
+                    calendar.get(Calendar.MONTH),
+                    calendar.get(Calendar.DAY_OF_MONTH));
 
-                                selectedDate[0] =
-                                        String.format(
-                                                Locale.US,
-                                                "%04d-%02d-%02d",
-                                                year,
-                                                month + 1,
-                                                day
-                                        );
-
-                                dateButton.setText(
-                                        selectedDate[0]
-                                );
-                            },
-                            calendar.get(Calendar.YEAR),
-                            calendar.get(Calendar.MONTH),
-                            calendar.get(Calendar.DAY_OF_MONTH)
-                    );
-
-            // 이 행성의 달 안에서만 선택 (미래 날짜는 제외)
+            // 기존과 동일하게 행성이 속한 달과 현재 날짜 범위 안에서만 선택
             if (PlanetMonth.isMonthKey(planetMonthKey)) {
-
-                int py = Integer.parseInt(
-                        planetMonthKey.substring(0, 4));
-                int pm = Integer.parseInt(
-                        planetMonthKey.substring(5, 7)) - 1;
+                int py = Integer.parseInt(planetMonthKey.substring(0, 4));
+                int pm = Integer.parseInt(planetMonthKey.substring(5, 7)) - 1;
 
                 Calendar first = Calendar.getInstance();
                 first.clear();
@@ -1507,80 +1860,115 @@ public class PlanetDetailActivity extends Activity {
                 Calendar last = Calendar.getInstance();
                 last.clear();
                 last.set(py, pm, 1, 23, 59, 59);
-                last.set(
-                        Calendar.DAY_OF_MONTH,
-                        last.getActualMaximum(Calendar.DAY_OF_MONTH)
-                );
+                last.set(Calendar.DAY_OF_MONTH,
+                        last.getActualMaximum(Calendar.DAY_OF_MONTH));
 
-                picker.getDatePicker().setMinDate(
-                        first.getTimeInMillis());
-
+                picker.getDatePicker().setMinDate(first.getTimeInMillis());
                 picker.getDatePicker().setMaxDate(Math.min(
-                        last.getTimeInMillis(),
-                        System.currentTimeMillis()));
-
+                        last.getTimeInMillis(), System.currentTimeMillis()));
             } else {
-
-                picker.getDatePicker().setMaxDate(
-                        System.currentTimeMillis()
-                );
+                picker.getDatePicker().setMaxDate(System.currentTimeMillis());
             }
 
             picker.show();
+            // 날짜 선택창 버튼도 보라색으로 통일
+            if (picker.getButton(DatePickerDialog.BUTTON_POSITIVE) != null) {
+                picker.getButton(DatePickerDialog.BUTTON_POSITIVE)
+                        .setTextColor(lavender);
+            }
+            if (picker.getButton(DatePickerDialog.BUTTON_NEGATIVE) != null) {
+                picker.getButton(DatePickerDialog.BUTTON_NEGATIVE)
+                        .setTextColor(muted);
+            }
         });
 
-        AlertDialog dialog =
-                new AlertDialog.Builder(this, R.style.StarRing_LightDialog)
-                        .setTitle("사진 정보 수정")
-                        .setView(content)
-                        .setNegativeButton("취소", null)
-                        .setPositiveButton("저장", null)
-                        .create();
+        // 기존 저장/취소 처리를 유지해 Firebase 트랜잭션 로직은 변경하지 않음
+        AlertDialog dialog = new AlertDialog.Builder(
+                this, android.R.style.Theme_Material_Dialog_Alert)
+                .setView(content)
+                .setNegativeButton("취소", null)
+                .setPositiveButton("저장", null)
+                .create();
 
         dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(
+                    rounded(dialogBg, outline, 1, 24));
+            int width = Math.min(dp(440),
+                    getResources().getDisplayMetrics().widthPixels - dp(40));
+            dialog.getWindow().setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+            dialog.getWindow().setSoftInputMode(
+                    android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+        }
 
-        dialog.getButton(
-                AlertDialog.BUTTON_POSITIVE
-        ).setOnClickListener(v -> {
+        android.widget.Button cancelButton = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+        android.widget.Button saveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        if (cancelButton != null) {
+            cancelButton.setAllCaps(false);
+            cancelButton.setTextColor(lavender);
+            cancelButton.setTextSize(14);
+            cancelButton.setBackground(rounded(dialogBg, outline, 1, 18));
+            cancelButton.setPadding(dp(15), 0, dp(15), 0);
+        }
+        if (saveButton != null) {
+            saveButton.setAllCaps(false);
+            saveButton.setTextColor(0xFF211A43);
+            saveButton.setTextSize(14);
+            saveButton.setTypeface(null, Typeface.BOLD);
+            saveButton.setBackground(rounded(lavender, 0, 0, 18));
+            saveButton.setPadding(dp(19), 0, dp(19), 0);
+        }
 
-            String caption =
-                    editCaption.getText()
-                            .toString()
-                            .trim();
+        // 다이얼로그 기본 버튼 간격이 좁아 보이지 않도록 양쪽에 10dp씩 여백 추가.
+        // 버튼 사이 총 20dp 간격이며, 기존 저장/취소 동작은 유지한다.
+        if (cancelButton != null) {
+            ViewGroup.LayoutParams params = cancelButton.getLayoutParams();
+            if (params instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams margin =
+                        (ViewGroup.MarginLayoutParams) params;
+                margin.setMarginEnd(dp(10));
+                cancelButton.setLayoutParams(margin);
+            }
+            cancelButton.setMinHeight(dp(46));
+        }
+        if (saveButton != null) {
+            ViewGroup.LayoutParams params = saveButton.getLayoutParams();
+            if (params instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams margin =
+                        (ViewGroup.MarginLayoutParams) params;
+                margin.setMarginStart(dp(10));
+                saveButton.setLayoutParams(margin);
+            }
+            saveButton.setMinHeight(dp(46));
+        }
 
+        // 화면을 열 때 살짝 떠오르는 애니메이션
+        content.setAlpha(0f);
+        content.setTranslationY(dp(12));
+        content.animate().alpha(1f).translationY(0f)
+                .setStartDelay(40L).setDuration(280L).start();
+
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String caption = editCaption.getText().toString().trim();
             String date = selectedDate[0];
 
             if (caption.length() > MAX_CAPTION) {
                 message("설명은 300자 이하로 입력해주세요.");
                 return;
             }
-
             if (date == null || date.isEmpty()) {
                 message("날짜를 선택해주세요.");
                 return;
             }
-
-            if (caption.equals(item.caption)
-                    && date.equals(item.date)) {
-
+            if (caption.equals(item.caption) && date.equals(item.date)) {
                 dialog.dismiss();
                 return;
             }
-
             if (saving) return;
 
             saving = true;
-
-            dialog.getButton(
-                    AlertDialog.BUTTON_POSITIVE
-            ).setEnabled(false);
-
-            savePhotoChanges(
-                    item,
-                    caption,
-                    date,
-                    dialog
-            );
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+            savePhotoChanges(item, caption, date, dialog);
         });
     }
 
@@ -2335,6 +2723,9 @@ public class PlanetDetailActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (photoViewerDialog != null && photoViewerDialog.isShowing()) {
+            photoViewerDialog.dismiss();
+        }
         thumbExecutor.shutdownNow();
         super.onDestroy();
     }
