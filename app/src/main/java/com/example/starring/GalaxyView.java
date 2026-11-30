@@ -10,6 +10,8 @@ import android.graphics.RectF;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
+import android.view.VelocityTracker;
+import android.widget.OverScroller;
 import java.util.List;
 
 import com.example.starring.court.BlackholeEffect;   // na가 추가
@@ -131,6 +133,50 @@ public class GalaxyView extends View {
     private static final float MIN_ZOOM = 0.3f;
     private static final float MAX_ZOOM = 4f;
 
+    // 배경 레이어와 동일한 카메라를 공유한다.
+    public interface OnCameraStateChangedListener {
+        void onCameraStateChanged(float offsetX, float offsetY, float zoom);
+    }
+
+    private OnCameraStateChangedListener cameraListener;
+    private final OverScroller inertiaScroller;
+    private VelocityTracker velocityTracker;
+    private boolean dragged = false;
+    private float cameraLimitX = 0f;
+    private float cameraLimitY = 0f;
+
+    public void setOnCameraStateChangedListener(OnCameraStateChangedListener listener) {
+        cameraListener = listener;
+        dispatchCameraState();
+    }
+
+    private void dispatchCameraState() {
+        if (cameraListener != null) {
+            cameraListener.onCameraStateChanged(offsetX, offsetY, zoom);
+        }
+    }
+
+    private void releaseVelocityTracker() {
+        if (velocityTracker != null) {
+            velocityTracker.recycle();
+            velocityTracker = null;
+        }
+    }
+
+    @Override
+    public void computeScroll() {
+        super.computeScroll();
+        if (inertiaScroller.computeScrollOffset()) {
+            offsetX = inertiaScroller.getCurrX();
+            offsetY = inertiaScroller.getCurrY();
+            limitCamera();
+            invalidate();
+            if (!inertiaScroller.isFinished()) {
+                postInvalidateOnAnimation();
+            }
+        }
+    }
+
     private final ScaleGestureDetector scaleDetector;
     private float lastX;
     private float lastY;
@@ -248,6 +294,8 @@ public class GalaxyView extends View {
         density = getResources()
                 .getDisplayMetrics().density;
 
+        inertiaScroller = new OverScroller(context);
+
         babyBitmap = BitmapFactory.decodeResource(
                 getResources(), R.drawable.star_baby
         );
@@ -308,9 +356,12 @@ public class GalaxyView extends View {
                     public boolean onScale(
                             ScaleGestureDetector detector) {
 
+                        inertiaScroller.forceFinished(true);
                         float oldZoom = zoom;
 
-                        zoom *= detector.getScaleFactor();
+                        // 손가락의 급격한 배율 변화를 약간 완화
+                        float factor = detector.getScaleFactor();
+                        zoom *= 1f + (factor - 1f) * 0.85f;
 
                         zoom = Math.max(
                                 MIN_ZOOM,
@@ -1156,6 +1207,9 @@ public class GalaxyView extends View {
                 radiusPx + getHeight() * 0.25f
         );
 
+        cameraLimitX = maxX;
+        cameraLimitY = maxY;
+
         offsetX = Math.max(
                 -maxX,
                 Math.min(offsetX, maxX)
@@ -1165,6 +1219,8 @@ public class GalaxyView extends View {
                 -maxY,
                 Math.min(offsetY, maxY)
         );
+
+        dispatchCameraState();
     }
 
     private float getBodyExtent(Body body) {
@@ -1198,27 +1254,40 @@ public class GalaxyView extends View {
         switch (event.getActionMasked()) {
 
             case MotionEvent.ACTION_DOWN:
+                inertiaScroller.forceFinished(true);
+                releaseVelocityTracker();
+                velocityTracker = VelocityTracker.obtain();
+                velocityTracker.addMovement(event);
 
                 lastX = event.getX();
                 lastY = event.getY();
                 downX = lastX;
                 downY = lastY;
+                dragged = false;
                 hadMultiTouch = false;
                 return true;
 
             case MotionEvent.ACTION_POINTER_DOWN:
-
                 hadMultiTouch = true;
+                releaseVelocityTracker();
+                inertiaScroller.forceFinished(true);
                 return true;
 
             case MotionEvent.ACTION_MOVE:
-
                 if (!hadMultiTouch
                         && event.getPointerCount() == 1
                         && !scaleDetector.isInProgress()) {
 
                     float x = event.getX();
                     float y = event.getY();
+
+                    if (velocityTracker != null) {
+                        velocityTracker.addMovement(event);
+                    }
+
+                    if (Math.hypot(x - downX, y - downY) > 8f * density) {
+                        dragged = true;
+                    }
 
                     offsetX += x - lastX;
                     offsetY += y - lastY;
@@ -1234,35 +1303,51 @@ public class GalaxyView extends View {
             case MotionEvent.ACTION_POINTER_UP:
                 return true;
 
-
             case MotionEvent.ACTION_UP:
-
                 if (!hadMultiTouch) {
-
                     float x = event.getX();
                     float y = event.getY();
 
-                    // 행성을 먼저 확인하고, 행성이 아니면 블랙홀 처리
-                    String planetId = findTappedPlanet(x, y);
+                    if (dragged) {
+                        // 손을 뗐을 때 약하게 이어지는 관성 이동
+                        if (velocityTracker != null) {
+                            velocityTracker.addMovement(event);
+                            velocityTracker.computeCurrentVelocity(1000, 6000f);
 
-                    if (planetId != null && planetClickListener != null) {
+                            float vx = velocityTracker.getXVelocity() * 0.42f;
+                            float vy = velocityTracker.getYVelocity() * 0.42f;
 
-                        planetClickListener.onPlanetClick(planetId);
-
-                    } else if (isTapOnBlackhole(x, y)) {
-
-                        blackholeClickListener.onBlackholeClick();
+                            if (Math.hypot(vx, vy) > 120f * density) {
+                                inertiaScroller.fling(
+                                        Math.round(offsetX), Math.round(offsetY),
+                                        Math.round(vx), Math.round(vy),
+                                        -Math.round(cameraLimitX), Math.round(cameraLimitX),
+                                        -Math.round(cameraLimitY), Math.round(cameraLimitY)
+                                );
+                                postInvalidateOnAnimation();
+                            }
+                        }
+                    } else {
+                        // 탭과 드래그가 섞이지 않도록 제스처를 구분
+                        String planetId = findTappedPlanet(x, y);
+                        if (planetId != null && planetClickListener != null) {
+                            planetClickListener.onPlanetClick(planetId);
+                        } else if (isTapOnBlackhole(x, y)
+                                && blackholeClickListener != null) {
+                            blackholeClickListener.onBlackholeClick();
+                        }
+                        performClick();
                     }
-
-                    performClick();
                 }
 
+                releaseVelocityTracker();
+                dragged = false;
                 hadMultiTouch = false;
                 return true;
 
-
             case MotionEvent.ACTION_CANCEL:
-
+                releaseVelocityTracker();
+                dragged = false;
                 hadMultiTouch = false;
                 return true;
         }
