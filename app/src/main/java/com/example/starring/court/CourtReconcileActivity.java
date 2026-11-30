@@ -5,6 +5,12 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.view.Gravity;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.EditText;
 import android.widget.TextView;
 import com.example.starring.common.GalaxyDates;
@@ -95,7 +101,9 @@ public class CourtReconcileActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        setContentView(R.layout.activity_court_reconcile);
+        CourtChatTheme.configureBars(this);
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        createScreen();
 
         // [sh] 키보드 가림 수정: 시스템바+키보드 여백, 느낀 점 입력칸~제출 버튼이 보이게 스크롤
         InsetsHelper.applyAndRevealFocused(
@@ -103,9 +111,6 @@ public class CourtReconcileActivity extends AppCompatActivity {
                 findViewById(R.id.reconcileScroll),
                 findViewById(R.id.btnSubmit),
                 findViewById(R.id.editLesson));
-
-        // [sh] 화면 진입 시 내용 블록이 차례로 나타남
-        CourtUi.enter(findViewById(R.id.reconcileContent));
 
         postId = getIntent().getStringExtra(EXTRA_POST_ID);
 
@@ -159,6 +164,205 @@ public class CourtReconcileActivity extends AppCompatActivity {
         if (btnPartnerTest != null) {
             btnPartnerTest.setVisibility(View.GONE);
         }
+    }
+
+
+    /** 채팅 화면과 통일된 화해 UI. 작성 대기·화해 완료 상태는 기존 로직이 전환한다. */
+    private void createScreen() {
+        final int match = ViewGroup.LayoutParams.MATCH_PARENT;
+        FrameLayout screen = new FrameLayout(this);
+        screen.addView(new CourtChatTheme.Starfield(this),
+                new FrameLayout.LayoutParams(match, match));
+
+        LinearLayout root = new LinearLayout(this);
+        root.setId(R.id.reconcileRoot);
+        root.setOrientation(LinearLayout.VERTICAL);
+        screen.addView(root, new FrameLayout.LayoutParams(match, match));
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(19), dp(10), dp(21), dp(13));
+        root.addView(header, new LinearLayout.LayoutParams(match, dp(88)));
+        TextView back = CourtChatTheme.centeredText(this, "‹", 38,
+                CourtChatTheme.WHITE, false);
+        back.setId(R.id.btnBack);
+        back.setClickable(true);
+        back.setContentDescription("뒤로가기");
+        header.addView(back, new LinearLayout.LayoutParams(dp(40), match));
+
+        LinearLayout titleGroup = new LinearLayout(this);
+        titleGroup.setOrientation(LinearLayout.VERTICAL);
+        titleGroup.setPadding(dp(4), 0, 0, 0);
+        header.addView(titleGroup, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView title = CourtChatTheme.text(this, "화해의 시간", 23,
+                CourtChatTheme.WHITE, true);
+        TextView subtitle = CourtChatTheme.text(this,
+                "서로의 마음을 다시 이어갈 시간", 12.5f, CourtChatTheme.GOLD, false);
+        titleGroup.addView(title);
+        titleGroup.addView(subtitle);
+
+        View divider = new View(this);
+        divider.setBackground(CourtChatTheme.separator(this));
+        root.addView(divider, new LinearLayout.LayoutParams(match, dp(1)));
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setId(R.id.reconcileScroll);
+        scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(false);
+        root.addView(scroll, new LinearLayout.LayoutParams(match, 0, 1f));
+        LinearLayout body = new LinearLayout(this);
+        body.setId(R.id.reconcileContent);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(23), dp(27), dp(23), dp(52));
+        scroll.addView(body, new ScrollView.LayoutParams(match, -2));
+
+        TextView symbol = CourtChatTheme.centeredText(this, "✦", 36,
+                CourtChatTheme.GOLD, false);
+        symbol.setShadowLayer(dp(12), 0, 0, 0x668E78E9);
+        body.addView(symbol, new LinearLayout.LayoutParams(match, dp(52)));
+        TextView intro = CourtChatTheme.centeredText(this,
+                "함께 다시 빛나는 우리의 은하", 20,
+                CourtChatTheme.WHITE, true);
+        body.addView(intro, withTop(6));
+        TextView hint = CourtChatTheme.centeredText(this,
+                "서로 배운 점을 나누고, 마음의 거리를 좁혀보세요.",
+                13, CourtChatTheme.MUTED, false);
+        hint.setLineSpacing(dp(4), 1f);
+        LinearLayout.LayoutParams hintLp = withTop(11);
+        hintLp.bottomMargin = dp(27);
+        body.addView(hint, hintLp);
+
+        LinearLayout caseCard = verticalCard();
+        body.addView(caseCard, withTop(0));
+        caseCard.addView(CourtChatTheme.text(this, "우리의 이야기", 13,
+                CourtChatTheme.GOLD, true));
+        textTitle = CourtChatTheme.text(this, "재판을 불러오는 중...", 20,
+                CourtChatTheme.WHITE, true);
+        textTitle.setId(R.id.textTitle);
+        textTitle.setLineSpacing(dp(5), 1f);
+        caseCard.addView(textTitle, withTop(12));
+
+        LinearLayout starCard = verticalCard();
+        body.addView(starCard, withTop(17));
+        textSwallowedLabel = CourtChatTheme.text(this, "블랙홀이 삼킨 별", 14,
+                CourtChatTheme.GOLD, true);
+        textSwallowedLabel.setId(R.id.textSwallowedLabel);
+        starCard.addView(textSwallowedLabel);
+        textSwallowed = CourtChatTheme.text(this, "0개", 28,
+                CourtChatTheme.WHITE, true);
+        textSwallowed.setId(R.id.textSwallowed);
+        starCard.addView(textSwallowed, withTop(9));
+        textNext = CourtChatTheme.text(this,
+                "화해하면 별들이 다시 돌아와요", 13,
+                CourtChatTheme.MUTED, false);
+        textNext.setId(R.id.textNext);
+        textNext.setLineSpacing(dp(4), 1f);
+        starCard.addView(textNext, withTop(10));
+
+        textGuide = CourtChatTheme.centeredText(this,
+                "우리 서로의 마음을 이야기해 보아요.", 13.5f,
+                CourtChatTheme.MUTED, false);
+        textGuide.setId(R.id.textGuide);
+        textGuide.setLineSpacing(dp(4), 1f);
+        body.addView(textGuide, withTop(24));
+
+        LinearLayout inputPanel = verticalCard();
+        inputPanel.setId(R.id.layoutInput);
+        body.addView(inputPanel, withTop(18));
+        inputPanel.addView(CourtChatTheme.text(this, "내가 배운 점", 16,
+                CourtChatTheme.GOLD, true));
+        TextView inputHint = CourtChatTheme.text(this,
+                "상대방의 마음을 이해하며 느낀 점을 적어주세요.", 13,
+                CourtChatTheme.MUTED, false);
+        inputPanel.addView(inputHint, withTop(8));
+        EditText lesson = new EditText(this);
+        lesson.setId(R.id.editLesson);
+        CourtChatTheme.styleInput(lesson,
+                "우리의 관계를 위해 전하고 싶은 말을 적어주세요", true);
+        lesson.setMinLines(5);
+        LinearLayout.LayoutParams editLp = withTop(15);
+        editLp.height = dp(160);
+        inputPanel.addView(lesson, editLp);
+        TextView submit = CourtChatTheme.centeredText(this,
+                "✦  배운 점 제출하기", 16, CourtChatTheme.WHITE, true);
+        submit.setId(R.id.btnSubmit);
+        submit.setClickable(true);
+        submit.setBackground(CourtChatTheme.primaryButton(this));
+        LinearLayout.LayoutParams submitLp = withTop(17);
+        submitLp.height = dp(55);
+        inputPanel.addView(submit, submitLp);
+
+        LinearLayout waiting = verticalCard();
+        waiting.setId(R.id.layoutWaiting);
+        body.addView(waiting, withTop(18));
+        waiting.addView(CourtChatTheme.text(this,
+                "상대방의 답변을 기다리고 있어요", 16,
+                CourtChatTheme.GOLD, true));
+        TextView waitHint = CourtChatTheme.text(this,
+                "내가 남긴 글은 저장되었어요. 두 사람이 모두 작성하면 화해가 완료돼요.",
+                13, CourtChatTheme.MUTED, false);
+        waitHint.setLineSpacing(dp(4), 1f);
+        waiting.addView(waitHint, withTop(10));
+        textWaitingMine = CourtChatTheme.text(this, "", 15,
+                CourtChatTheme.WHITE, false);
+        textWaitingMine.setId(R.id.textWaitingMine);
+        textWaitingMine.setLineSpacing(dp(5), 1f);
+        waiting.addView(textWaitingMine, withTop(17));
+
+        LinearLayout done = verticalCard();
+        done.setId(R.id.layoutDone);
+        body.addView(done, withTop(18));
+        TextView doneTitle = CourtChatTheme.centeredText(this,
+                "✦  화해가 완료되었어요", 17,
+                CourtChatTheme.GOLD, true);
+        done.addView(doneTitle);
+        done.addView(CourtChatTheme.text(this,
+                "내가 배운 점", 14, CourtChatTheme.SKY, true), withTop(22));
+        textDoneMine = CourtChatTheme.text(this, "", 15,
+                CourtChatTheme.WHITE, false);
+        textDoneMine.setId(R.id.textDoneMine);
+        textDoneMine.setLineSpacing(dp(5), 1f);
+        done.addView(textDoneMine, withTop(10));
+        View line = new View(this);
+        line.setBackground(CourtChatTheme.separator(this));
+        LinearLayout.LayoutParams lineLp = withTop(20);
+        lineLp.height = dp(1);
+        done.addView(line, lineLp);
+        done.addView(CourtChatTheme.text(this,
+                "상대방이 배운 점", 14, CourtChatTheme.PINK, true), withTop(20));
+        textDonePartner = CourtChatTheme.text(this, "", 15,
+                CourtChatTheme.WHITE, false);
+        textDonePartner.setId(R.id.textDonePartner);
+        textDonePartner.setLineSpacing(dp(5), 1f);
+        done.addView(textDonePartner, withTop(10));
+
+        // 실시간 데이터가 반영된 뒤 현재 상태에 맞는 영역만 보여준다.
+        inputPanel.setVisibility(View.GONE);
+        waiting.setVisibility(View.GONE);
+        done.setVisibility(View.GONE);
+
+        setContentView(screen);
+        // 데이터를 기다리는 동안에도 머리글부터 순서대로 부드럽게 표시.
+        CourtChatTheme.enterSequential(root, back, title, subtitle, divider,
+                symbol, intro, hint, caseCard, starCard, textGuide);
+    }
+
+    private LinearLayout verticalCard() {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(20), dp(19), dp(20), dp(20));
+        panel.setBackground(CourtChatTheme.panel(this, false));
+        return panel;
+    }
+
+    private LinearLayout.LayoutParams withTop(int topDp) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(topDp);
+        return lp;
+    }
+
+    private int dp(float value) {
+        return CourtChatTheme.dp(this, value);
     }
 
     // ==========================================
@@ -628,29 +832,33 @@ public class CourtReconcileActivity extends AppCompatActivity {
             }
         }
 
-        layoutInput.setVisibility(
-                !resolved && !iWrote
-                        ? View.VISIBLE
-                        : View.GONE
-        );
-
-        layoutWaiting.setVisibility(
-                !resolved && iWrote
-                        ? View.VISIBLE
-                        : View.GONE
-        );
-
-        layoutDone.setVisibility(
-                resolved
-                        ? View.VISIBLE
-                        : View.GONE
-        );
+        boolean wasInputVisible = layoutInput.getVisibility() == View.VISIBLE;
+        boolean wasWaitingVisible = layoutWaiting.getVisibility() == View.VISIBLE;
+        boolean wasDoneVisible = layoutDone.getVisibility() == View.VISIBLE;
+        boolean showInput = !resolved && !iWrote;
+        boolean showWaiting = !resolved && iWrote;
+        layoutInput.setVisibility(showInput ? View.VISIBLE : View.GONE);
+        layoutWaiting.setVisibility(showWaiting ? View.VISIBLE : View.GONE);
+        layoutDone.setVisibility(resolved ? View.VISIBLE : View.GONE);
+        if (showInput && !wasInputVisible) reveal(layoutInput);
+        if (showWaiting && !wasWaitingVisible) reveal(layoutWaiting);
+        if (resolved && !wasDoneVisible) reveal(layoutDone);
 
         btnSubmit.setEnabled(!saving && !iWrote);
 
         if (btnPartnerTest != null) {
             btnPartnerTest.setVisibility(View.GONE);
         }
+    }
+
+    private void reveal(View view) {
+        view.animate().cancel();
+        view.setAlpha(0f);
+        view.setTranslationY(dp(13));
+        view.animate().alpha(1f).translationY(0f)
+                .setDuration(340L)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f))
+                .start();
     }
 
     // ==========================================
