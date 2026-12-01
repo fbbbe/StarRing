@@ -22,6 +22,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
+
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -83,17 +84,17 @@ public class GalaxyActivity extends Activity {
     // 효과음 (메뉴 열기/닫기, 행성 선택)
     // ====================================
 
-    private static final boolean SOUND_ENABLED = true;       // false 로 바꾸면 모든 효과음이 꺼짐
-    private static final float SFX_OPEN_VOLUME = 0.25f;      // 메뉴 열기
-    private static final float SFX_CLOSE_VOLUME = 0.45f;     // 메뉴 닫기
-    private static final float SFX_SELECT_VOLUME = 0.10f;   //행성 선택
+    private static final boolean SOUND_ENABLED = true;
+    private static final float SFX_OPEN_VOLUME = 0.25f;
+    private static final float SFX_CLOSE_VOLUME = 0.45f;
+    private static final float SFX_SELECT_VOLUME = 0.10f;
 
     private SoundPool soundPool;
 
     // ===== 배경음악(BGM) 설정 =====
     private static final boolean BGM_ENABLED = true;
-    private static final float BGM_VOLUME = 0.70f;       // 평소 볼륨 (0~1)
-    private static final float BGM_VOLUME_MENU = 0.35f;  // 메뉴 열렸을 때(효과음이 묻히지 않게)
+    private static final float BGM_VOLUME = 0.70f;
+    private static final float BGM_VOLUME_MENU = 0.35f;
     private MediaPlayer bgmPlayer;
     private int sfxOpenId;
     private int sfxCloseId;
@@ -104,16 +105,15 @@ public class GalaxyActivity extends Activity {
             "목성", "토성", "천왕성", "해왕성"
     };
 
-    // 메뉴 역할 (화면에는 안 보이고 접근성 설명에만 사용)
     private static final String[] MENU_ACTIONS = {
-            "탈퇴/연결 끊기",       // 수성
-            "로그아웃",       // 금성
-            "은하계 이름 변경",         // 지구
-            "행성 둘러보기",     // 화성
-            "커플 채팅",         // 목성
-            "행성 생성",  // 토성
-            "우주 재판장",          // 천왕성
-            "블랙홀 생성"     // 해왕성
+            "탈퇴/연결 끊기",
+            "로그아웃",
+            "은하계 이름 변경",
+            "행성 둘러보기",
+            "커플 채팅",
+            "행성 생성",
+            "우주 재판장",
+            "블랙홀 생성"
     };
 
     private static final int[] MENU_IMAGES = {
@@ -143,7 +143,6 @@ public class GalaxyActivity extends Activity {
     private ListenerRegistration galaxyInfoListener;
     private String watchedGalaxyId;
 
-    // 정식 실행 시 임의로 날짜를 추가하지 않음
     private static final int TEST_ADD_DAYS = 0;
 
     // ====================================
@@ -204,7 +203,6 @@ public class GalaxyActivity extends Activity {
         updateBlackholeLabel();
         updateGalaxy();
 
-        // [sh] 블랙홀 잠금: 막힌 메뉴 흐리게
         if (solarMenu != null) {
             boolean locked = BlackholeLock.isLocked();
             for (int index : BLACKHOLE_LOCKED_MENUS) {
@@ -213,7 +211,6 @@ public class GalaxyActivity extends Activity {
         }
     }
 
-    // [sh] 블랙홀 잠금 대상 메뉴: 지구(행성 생성), 화성(행성 둘러보기), 토성(이름 변경)
     private static final int[] BLACKHOLE_LOCKED_MENUS = {2, 3, 5};
 
     private static boolean isBlackholeLockedMenu(int index) {
@@ -226,6 +223,31 @@ public class GalaxyActivity extends Activity {
     }
 
     // ====================================
+    // 하단 내비게이션 바 완전히 숨기기
+    // ====================================
+
+    private void hideNavigationBar() {
+
+        WindowInsetsControllerCompat controller =
+                WindowCompat.getInsetsController(
+                        getWindow(),
+                        getWindow().getDecorView()
+                );
+
+        // 가장자리 스와이프 시에만 일시적으로 시스템 바 표시
+        controller.setSystemBarsBehavior(
+                WindowInsetsControllerCompat
+                        .BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        );
+
+        // 뒤로가기, 홈, 최근 앱 버튼이 있는
+        // 하단 내비게이션 바 자체를 숨김
+        controller.hide(
+                WindowInsetsCompat.Type.navigationBars()
+        );
+    }
+
+    // ====================================
     // onCreate
     // ====================================
 
@@ -235,14 +257,12 @@ public class GalaxyActivity extends Activity {
 
         setContentView(R.layout.activity_galaxy);
 
-        WindowInsetsControllerCompat controller =
-                WindowCompat.getInsetsController(
-                        getWindow(), getWindow().getDecorView());
+        // 하단 내비게이션 바 숨기기
+        hideNavigationBar();
 
-        controller.hide(WindowInsetsCompat.Type.navigationBars());
-
-        controller.setSystemBarsBehavior(
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        // 최초 화면 배치 후에도 다시 적용
+        getWindow().getDecorView().post(
+                this::hideNavigationBar
         );
 
         // 상단 은하계 이름 TextView
@@ -250,7 +270,6 @@ public class GalaxyActivity extends Activity {
                 findViewById(R.id.textGalaxyName);
 
         // 로딩 화면에서 전달받은 은하계 이름
-        // Firestore 데이터가 도착하면 최신 이름으로 교체됨
         currentGalaxyName =
                 getIntent().getStringExtra(
                         GalaxyLoadingActivity.EXTRA_GALAXY_NAME
@@ -272,27 +291,33 @@ public class GalaxyActivity extends Activity {
         // 최초 이름 + 경과 일수 표시
         updateGalaxyNameLabel();
 
-        // XML에 지정된 기존 PNG를 그대로 사용하여 패럴랙스 배경으로 교체
+        // 기존 PNG를 패럴랙스 배경으로 교체
         replaceGalaxyBackground();
 
         galaxyContainer =
                 findViewById(R.id.galaxyContainer);
 
         galaxyView = new GalaxyView(this);
-        galaxyView.setOnCameraStateChangedListener((x, y, currentZoom) -> {
-            if (parallaxBackground != null) {
-                parallaxBackground.setCamera(x, y, currentZoom);
-            }
-        });
+
+        galaxyView.setOnCameraStateChangedListener(
+                (x, y, currentZoom) -> {
+                    if (parallaxBackground != null) {
+                        parallaxBackground.setCamera(
+                                x, y, currentZoom
+                        );
+                    }
+                }
+        );
 
         // 행성 클릭 시 상세 화면
         galaxyView.setOnPlanetClickListener(planetId -> {
 
-            // [sh] 블랙홀 잠금: 행성 보기는 허용, 편집은 상세 화면에서 막힘 → 미리 안내
             if (BlackholeLock.isLocked()) {
-                Toast.makeText(this,
+                Toast.makeText(
+                        this,
                         "블랙홀이 해결될 때까지 행성은 보기만 할 수 있어요.",
-                        Toast.LENGTH_SHORT).show();
+                        Toast.LENGTH_SHORT
+                ).show();
             }
 
             Intent intent = new Intent(
@@ -344,59 +369,86 @@ public class GalaxyActivity extends Activity {
     }
 
     // ====================================
-    // 기존 배경 PNG -> 느리게 움직이는 무한 패럴랙스 배경
-    // activity_galaxy.xml의 ImageView에 지정된 drawable을 그대로 사용한다.
-    // 이미지가 없거나 불러올 수 없으면 기존 ImageView를 유지한다.
+    // 기존 배경 PNG -> 무한 패럴랙스 배경
     // ====================================
 
     private void replaceGalaxyBackground() {
-        View original = findViewById(R.id.galaxyBackground);
+
+        View original =
+                findViewById(R.id.galaxyBackground);
+
         if (original == null) {
             throw new IllegalStateException(
-                    "activity_galaxy에 galaxyBackground가 없습니다.");
+                    "activity_galaxy에 galaxyBackground가 없습니다."
+            );
         }
 
         galaxyBackground = original;
+
         if (!(original instanceof ImageView)) {
-            android.util.Log.w("StarRingGalaxy",
-                    "기존 배경이 ImageView가 아니므로 원본 배경을 유지합니다.");
+            android.util.Log.w(
+                    "StarRingGalaxy",
+                    "기존 배경이 ImageView가 아니므로 원본 배경을 유지합니다."
+            );
             return;
         }
 
         ImageView originalImage = (ImageView) original;
+
         if (originalImage.getDrawable() == null
                 && originalImage.getBackground() == null) {
-            android.util.Log.w("StarRingGalaxy",
-                    "배경 PNG가 연결되지 않아 원본 배경을 유지합니다.");
+
+            android.util.Log.w(
+                    "StarRingGalaxy",
+                    "배경 PNG가 연결되지 않아 원본 배경을 유지합니다."
+            );
             return;
         }
 
-        ViewGroup parent = (ViewGroup) original.getParent();
+        ViewGroup parent =
+                (ViewGroup) original.getParent();
+
         if (parent == null) {
             return;
         }
 
         GalaxyParallaxBackgroundView replacement;
+
         try {
-            // 원본 이미지/ScaleType을 복사하므로 새로운 우주 이미지를 만들지 않음
-            replacement = new GalaxyParallaxBackgroundView(this, originalImage);
+            replacement =
+                    new GalaxyParallaxBackgroundView(
+                            this,
+                            originalImage
+                    );
         } catch (RuntimeException e) {
-            android.util.Log.e("StarRingGalaxy",
-                    "기존 PNG로 패럴랙스 배경 생성 실패", e);
+
+            android.util.Log.e(
+                    "StarRingGalaxy",
+                    "기존 PNG로 패럴랙스 배경 생성 실패",
+                    e
+            );
             return;
         }
 
         int position = parent.indexOfChild(original);
-        ViewGroup.LayoutParams params = original.getLayoutParams();
+
+        ViewGroup.LayoutParams params =
+                original.getLayoutParams();
+
         replacement.setId(R.id.galaxyBackground);
         replacement.setAlpha(original.getAlpha());
         replacement.setVisibility(original.getVisibility());
-        replacement.setContentDescription("기존 이미지가 천천히 움직이는 우주 배경");
+
+        replacement.setContentDescription(
+                "기존 이미지가 천천히 움직이는 우주 배경"
+        );
+
         replacement.setClickable(false);
         replacement.setFocusable(false);
 
         parent.removeView(original);
         parent.addView(replacement, position, params);
+
         parallaxBackground = replacement;
         galaxyBackground = replacement;
     }
@@ -421,7 +473,6 @@ public class GalaxyActivity extends Activity {
         String label =
                 currentGalaxyName.trim() + " 은하계";
 
-        // 실제 만난 날짜가 있는 경우에만 D-day 표시
         if (hasStartDate) {
 
             LocalDate today =
@@ -436,7 +487,6 @@ public class GalaxyActivity extends Activity {
                     )
             );
 
-            // 예: 우리의 은하계 +34
             label += "  +" + days;
         }
 
@@ -448,15 +498,12 @@ public class GalaxyActivity extends Activity {
     // 은하계 이름 실시간 감시
     // ====================================
 
-    private void startGalaxyInfoWatcher(
-            String galaxyId) {
+    private void startGalaxyInfoWatcher(String galaxyId) {
 
         if (galaxyId == null || galaxyId.isEmpty()) {
             return;
         }
 
-        // 같은 은하계를 이미 감시하고 있다면
-        // 리스너를 중복 생성하지 않음
         if (galaxyInfoListener != null
                 && galaxyId.equals(watchedGalaxyId)) {
             return;
@@ -485,7 +532,6 @@ public class GalaxyActivity extends Activity {
                                                 "은하계 이름 조회 실패",
                                                 error
                                         );
-
                                         return;
                                     }
 
@@ -494,18 +540,15 @@ public class GalaxyActivity extends Activity {
                                         return;
                                     }
 
-                                    // Firestore의 최신 은하계 이름
                                     String updatedName =
                                             snapshot.getString("name");
 
                                     if (updatedName != null
                                             && !updatedName.trim().isEmpty()) {
 
-                                        currentGalaxyName =
-                                                updatedName;
+                                        currentGalaxyName = updatedName;
                                     }
 
-                                    // Firestore의 실제 만난 날짜
                                     LocalDate updatedStart =
                                             GalaxyDates.parseDate(
                                                     snapshot.getString(
@@ -514,15 +557,12 @@ public class GalaxyActivity extends Activity {
                                             );
 
                                     if (updatedStart != null) {
-
                                         startDate = updatedStart;
                                         hasStartDate = true;
                                     }
 
-                                    // 화면의 이름과 D-day 갱신
                                     updateGalaxyNameLabel();
 
-                                    // 날짜에 따른 천체도 갱신
                                     updateGalaxy();
                                 }
                         );
@@ -533,7 +573,6 @@ public class GalaxyActivity extends Activity {
         watchedGalaxyId = null;
 
         if (galaxyInfoListener != null) {
-
             galaxyInfoListener.remove();
             galaxyInfoListener = null;
         }
@@ -545,104 +584,189 @@ public class GalaxyActivity extends Activity {
 
     private void initSolarMenu() {
 
-        solarDimOverlay = findViewById(R.id.solarDimOverlay);
-        solarMenu = findViewById(R.id.solarMenu);
-        btnSun = findViewById(R.id.btnSun);
-        solarEdgeHandle = findViewById(R.id.solarEdgeHandle);
+        solarDimOverlay =
+                findViewById(R.id.solarDimOverlay);
 
-        // 기존 태양의 최종 위치/크기는 그대로 유지
+        solarMenu =
+                findViewById(R.id.solarMenu);
+
+        btnSun =
+                findViewById(R.id.btnSun);
+
+        solarEdgeHandle =
+                findViewById(R.id.solarEdgeHandle);
+
         FrameLayout.LayoutParams sunParams =
                 (FrameLayout.LayoutParams) btnSun.getLayoutParams();
-        sunParams.gravity = android.view.Gravity.BOTTOM
-                | android.view.Gravity.START;
+
+        sunParams.gravity =
+                android.view.Gravity.BOTTOM
+                        | android.view.Gravity.START;
+
         sunParams.leftMargin = dp(-20);
         sunParams.rightMargin = 0;
+
         btnSun.setLayoutParams(sunParams);
 
-        // 처음에는 태양을 화면 밖으로 완전히 숨김
         btnSun.setVisibility(View.INVISIBLE);
-        btnSun.post(() -> btnSun.setTranslationX(hiddenSunTranslation()));
+
+        btnSun.post(
+                () -> btnSun.setTranslationX(
+                        hiddenSunTranslation()
+                )
+        );
+
         solarEdgeHandle.setVisibility(View.VISIBLE);
 
-        // 손잡이를 탭하면 태양과 태양계 메뉴가 한 번에 펼쳐짐
-        solarEdgeHandle.setOnClickListener(v -> setMenuOpen(true));
+        solarEdgeHandle.setOnClickListener(
+                v -> setMenuOpen(true)
+        );
+
         solarEdgeHandle.setOnTouchListener((v, event) -> {
+
             switch (event.getActionMasked()) {
+
                 case MotionEvent.ACTION_DOWN:
+
                     btnSun.animate().cancel();
+
                     edgeDownRawX = event.getRawX();
                     edgeWasDragged = false;
-                    btnSun.setTranslationX(hiddenSunTranslation());
+
+                    btnSun.setTranslationX(
+                            hiddenSunTranslation()
+                    );
+
                     btnSun.setVisibility(View.VISIBLE);
                     return true;
 
                 case MotionEvent.ACTION_MOVE:
-                    float dx = Math.max(0f, event.getRawX() - edgeDownRawX);
-                    if (dx > dp(10f)) edgeWasDragged = true;
-                    float fraction = Math.min(1f, dx / dp(EDGE_REVEAL_DP));
-                    btnSun.setTranslationX(hiddenSunTranslation() * (1f - fraction));
+
+                    float dx = Math.max(
+                            0f,
+                            event.getRawX() - edgeDownRawX
+                    );
+
+                    if (dx > dp(10f)) {
+                        edgeWasDragged = true;
+                    }
+
+                    float fraction = Math.min(
+                            1f,
+                            dx / dp(EDGE_REVEAL_DP)
+                    );
+
+                    btnSun.setTranslationX(
+                            hiddenSunTranslation()
+                                    * (1f - fraction)
+                    );
+
                     return true;
 
                 case MotionEvent.ACTION_UP:
-                    float moved = event.getRawX() - edgeDownRawX;
+
+                    float moved =
+                            event.getRawX() - edgeDownRawX;
+
                     if (!edgeWasDragged) {
-                        v.performClick();  // 접근성 클릭 이벤트도 정상 전달
-                    } else if (moved >= dp(EDGE_OPEN_THRESHOLD_DP)) {
-                        setMenuOpen(true);  // 드래그 성공 시에도 메뉴까지 한 번에 열기
+
+                        v.performClick();
+
+                    } else if (moved >=
+                            dp(EDGE_OPEN_THRESHOLD_DP)) {
+
+                        setMenuOpen(true);
+
                     } else {
+
                         retractSun();
                     }
+
                     return true;
 
                 case MotionEvent.ACTION_CANCEL:
+
                     retractSun();
                     return true;
             }
+
             return false;
         });
 
-        // 펼쳐진 태양을 누르면 메뉴 닫기
-        btnSun.setOnClickListener(v -> setMenuOpen(!menuOpen));
-        solarDimOverlay.setOnClickListener(v -> setMenuOpen(false));
+        btnSun.setOnClickListener(
+                v -> setMenuOpen(!menuOpen)
+        );
+
+        solarDimOverlay.setOnClickListener(
+                v -> setMenuOpen(false)
+        );
 
         initSounds();
 
-        // 기존 메뉴 항목과 모든 클릭 동작 유지
-        List<SolarOrbitMenuView.Item> items = new ArrayList<>();
+        List<SolarOrbitMenuView.Item> items =
+                new ArrayList<>();
+
         for (int i = 0; i < MENU_NAMES.length; i++) {
-            items.add(new SolarOrbitMenuView.Item(
-                    MENU_IMAGES[i], MENU_NAMES[i], MENU_ACTIONS[i]));
+
+            items.add(
+                    new SolarOrbitMenuView.Item(
+                            MENU_IMAGES[i],
+                            MENU_NAMES[i],
+                            MENU_ACTIONS[i]
+                    )
+            );
         }
+
         solarMenu.setItems(items);
-        solarMenu.setOnItemSelectedListener(this::onPlanetSelected);
+
+        solarMenu.setOnItemSelectedListener(
+                this::onPlanetSelected
+        );
     }
 
-    // 현재 태양의 오른쪽 끝이 화면 왼쪽 밖으로 완전히 나가도록 이동
     private float hiddenSunTranslation() {
         return -btnSun.getRight() - dp(12f);
     }
 
-    // 태양을 펼쳤을 때의 중심을 태양계 궤도 중심으로 정확히 전달
     private void syncSolarMenuCenter() {
-        if (btnSun.getWidth() == 0 || solarMenu.getHeight() == 0) return;
-        float centerX = btnSun.getX() + btnSun.getWidth() / 2f
-                - solarMenu.getX();
-        float centerY = btnSun.getY() + btnSun.getHeight() / 2f
-                - solarMenu.getY();
-        // [sh] 끊김: 애니메이션 매 프레임 불리므로 값이 바뀔 때만, requestLayout 없이 반영 (SolarOrbitMenuView.setSunCenter)
-        solarMenu.setSunCenter(Math.round(centerX),
-                Math.round(solarMenu.getHeight() - centerY));
+
+        if (btnSun.getWidth() == 0
+                || solarMenu.getHeight() == 0) {
+            return;
+        }
+
+        float centerX =
+                btnSun.getX()
+                        + btnSun.getWidth() / 2f
+                        - solarMenu.getX();
+
+        float centerY =
+                btnSun.getY()
+                        + btnSun.getHeight() / 2f
+                        - solarMenu.getY();
+
+        solarMenu.setSunCenter(
+                Math.round(centerX),
+                Math.round(solarMenu.getHeight() - centerY)
+        );
     }
 
-    // 메뉴를 닫은 뒤 또는 드래그를 취소했을 때 다시 화면 밖으로 넣음
     private void retractSun() {
-        if (menuOpen) return;
+
+        if (menuOpen) {
+            return;
+        }
+
         btnSun.animate().cancel();
+
         btnSun.animate()
                 .translationX(hiddenSunTranslation())
                 .setDuration(SUN_SLIDE_MS)
-                .setInterpolator(new DecelerateInterpolator())
+                .setInterpolator(
+                        new DecelerateInterpolator()
+                )
                 .withEndAction(() -> {
+
                     if (!menuOpen) {
                         btnSun.setVisibility(View.INVISIBLE);
                         solarEdgeHandle.setVisibility(View.VISIBLE);
@@ -650,10 +774,6 @@ public class GalaxyActivity extends Activity {
                 })
                 .start();
     }
-
-    // ====================================
-    // 태양계 메뉴 열기 / 닫기
-    // ====================================
 
     // ====================================
     // 효과음
@@ -665,96 +785,151 @@ public class GalaxyActivity extends Activity {
             return;
         }
 
-        AudioAttributes attrs = new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_GAME)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build();
+        AudioAttributes attrs =
+                new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_GAME)
+                        .setContentType(
+                                AudioAttributes.CONTENT_TYPE_SONIFICATION
+                        )
+                        .build();
 
-        soundPool = new SoundPool.Builder()
-                .setMaxStreams(3)
-                .setAudioAttributes(attrs)
-                .build();
+        soundPool =
+                new SoundPool.Builder()
+                        .setMaxStreams(3)
+                        .setAudioAttributes(attrs)
+                        .build();
 
-        sfxOpenId = soundPool.load(this, R.raw.sun_open, 1);
-        sfxCloseId = soundPool.load(this, R.raw.sun_close, 1);
-        sfxSelectId = soundPool.load(this, R.raw.planet_select, 1);
+        sfxOpenId =
+                soundPool.load(this, R.raw.sun_open, 1);
+
+        sfxCloseId =
+                soundPool.load(this, R.raw.sun_close, 1);
+
+        sfxSelectId =
+                soundPool.load(this, R.raw.planet_select, 1);
     }
 
-    // 무음·진동 모드에서는 재생하지 않음
     private void playSfx(int soundId, float volume) {
 
-        if (!SOUND_ENABLED || soundPool == null || soundId == 0) {
+        if (!SOUND_ENABLED
+                || soundPool == null
+                || soundId == 0) {
             return;
         }
 
         AudioManager am =
-                (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                (AudioManager) getSystemService(
+                        Context.AUDIO_SERVICE
+                );
 
         if (am != null
-                && am.getRingerMode() != AudioManager.RINGER_MODE_NORMAL) {
+                && am.getRingerMode()
+                != AudioManager.RINGER_MODE_NORMAL) {
             return;
         }
 
-        soundPool.play(soundId, volume, volume, 1, 0, 1f);
+        soundPool.play(
+                soundId,
+                volume,
+                volume,
+                1,
+                0,
+                1f
+        );
     }
+
+    // ====================================
+    // 태양계 메뉴 열기 / 닫기
+    // ====================================
 
     private void setMenuOpen(boolean open) {
         setMenuOpen(open, true);
     }
 
-    private void setMenuOpen(boolean open, boolean withSound) {
+    private void setMenuOpen(
+            boolean open,
+            boolean withSound) {
 
-        // 애니메이션 도중 반대로 조작해도 현재 위치부터 자연스럽게 전환
         btnSun.animate().cancel();
 
         if (open) {
-            // 메뉴의 최초 궤도 중심을 태양의 열렸을 때 위치에 맞춘다.
-            float startTranslationX = btnSun.getTranslationX();
+
+            float startTranslationX =
+                    btnSun.getTranslationX();
+
             btnSun.setVisibility(View.VISIBLE);
             solarEdgeHandle.setVisibility(View.GONE);
+
             btnSun.setTranslationX(0f);
             syncSolarMenuCenter();
+
             btnSun.setTranslationX(startTranslationX);
         }
 
-        // 상태가 실제로 바뀔 때만 소리 재생
         if (withSound && open != menuOpen) {
+
             if (open) {
-                playSfx(sfxOpenId, SFX_OPEN_VOLUME);
+                playSfx(
+                        sfxOpenId,
+                        SFX_OPEN_VOLUME
+                );
             } else {
-                playSfx(sfxCloseId, SFX_CLOSE_VOLUME);
+                playSfx(
+                        sfxCloseId,
+                        SFX_CLOSE_VOLUME
+                );
             }
         }
 
         menuOpen = open;
+
         updateBgmVolume();
 
-        solarDimOverlay.setVisibility(open ? View.VISIBLE : View.GONE);
+        solarDimOverlay.setVisibility(
+                open ? View.VISIBLE : View.GONE
+        );
 
-        // 태양과 태양계 메뉴의 애니메이션을 같은 시점에 시작
         if (open) {
+
             solarMenu.open();
+
             btnSun.animate()
                     .translationX(0f)
                     .scaleX(6f)
                     .scaleY(6f)
                     .setDuration(SUN_SLIDE_MS)
-                    .setInterpolator(new DecelerateInterpolator())
-                    .setUpdateListener(animation -> syncSolarMenuCenter())
-                    .withEndAction(this::syncSolarMenuCenter)
+                    .setInterpolator(
+                            new DecelerateInterpolator()
+                    )
+                    .setUpdateListener(
+                            animation -> syncSolarMenuCenter()
+                    )
+                    .withEndAction(
+                            this::syncSolarMenuCenter
+                    )
                     .start();
+
         } else {
+
             solarMenu.close();
-            // 행성이 접히는 동안 태양도 동시에 작아지면서 왼쪽으로 들어간다.
-            // 궤도 중심을 매 프레임 태양에 맞춰 행성이 따로 떨어져 보이지 않게 한다.
+
             btnSun.animate()
-                    .translationX(hiddenSunTranslation())
+                    .translationX(
+                            hiddenSunTranslation()
+                    )
                     .scaleX(1f)
                     .scaleY(1f)
-                    .setDuration(solarMenu.getCloseDurationMillis())
-                    .setInterpolator(new DecelerateInterpolator())
-                    .setUpdateListener(animation -> syncSolarMenuCenter())
+                    .setDuration(
+                            solarMenu.getCloseDurationMillis()
+                    )
+                    .setInterpolator(
+                            new DecelerateInterpolator()
+                    )
+                    .setUpdateListener(
+                            animation -> syncSolarMenuCenter()
+                    )
                     .withEndAction(() -> {
+
                         if (!menuOpen) {
                             btnSun.setVisibility(View.INVISIBLE);
                             solarEdgeHandle.setVisibility(View.VISIBLE);
@@ -763,18 +938,30 @@ public class GalaxyActivity extends Activity {
                     .start();
         }
 
-        btnSun.setContentDescription(open
-                ? "태양계 메뉴 닫기"
-                : "태양계 메뉴 열기");
+        btnSun.setContentDescription(
+                open
+                        ? "태양계 메뉴 닫기"
+                        : "태양계 메뉴 열기"
+        );
 
         // Android 12 이상 블러
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (Build.VERSION.SDK_INT
+                >= Build.VERSION_CODES.S) {
+
             if (open) {
-                RenderEffect blur = RenderEffect.createBlurEffect(
-                        dp(12), dp(12), Shader.TileMode.CLAMP);
+
+                RenderEffect blur =
+                        RenderEffect.createBlurEffect(
+                                dp(12),
+                                dp(12),
+                                Shader.TileMode.CLAMP
+                        );
+
                 galaxyBackground.setRenderEffect(blur);
                 galaxyContainer.setRenderEffect(blur);
+
             } else {
+
                 galaxyBackground.setRenderEffect(null);
                 galaxyContainer.setRenderEffect(null);
             }
@@ -787,20 +974,21 @@ public class GalaxyActivity extends Activity {
 
     private void onPlanetSelected(int index) {
 
-        // [sh] 블랙홀 잠금: 해결 전에는 행성 생성·둘러보기·이름 변경 막음 (메뉴는 열어 둔 채 안내)
         if (isBlackholeLockedMenu(index)
                 && BlackholeLock.blockIfLocked(this)) {
             return;
         }
 
-        // 행성을 고르면 닫힘 소리 대신 선택음 한 번만
         setMenuOpen(false, false);
-        playSfx(sfxSelectId, SFX_SELECT_VOLUME);
+
+        playSfx(
+                sfxSelectId,
+                SFX_SELECT_VOLUME
+        );
 
         switch (index) {
 
             case 0:
-                // 수성 - 블랙홀 탈퇴/연결 끊기 (은하계 소멸)
                 startActivity(
                         new Intent(
                                 this,
@@ -810,12 +998,10 @@ public class GalaxyActivity extends Activity {
                 break;
 
             case 1:
-                // 금성 - 로그아웃
                 confirmLogout();
                 break;
 
             case 2:
-                // 지구 - 은하계 이름 변경
                 startActivity(
                         new Intent(
                                 this,
@@ -825,12 +1011,10 @@ public class GalaxyActivity extends Activity {
                 break;
 
             case 3:
-                // 화성 - 행성 둘러보기
                 showPlanetBrowser();
                 break;
 
             case 4:
-                // 목성 - 커플 채팅
                 startActivity(
                         new Intent(
                                 this,
@@ -840,7 +1024,6 @@ public class GalaxyActivity extends Activity {
                 break;
 
             case 5:
-                // 토성 - 행성 생성
                 startActivity(
                         new Intent(
                                 this,
@@ -850,7 +1033,6 @@ public class GalaxyActivity extends Activity {
                 break;
 
             case 6:
-                // 천왕성 - 우주 재판장
                 startActivity(
                         new Intent(
                                 this,
@@ -860,7 +1042,6 @@ public class GalaxyActivity extends Activity {
                 break;
 
             case 7:
-                // 해왕성 -블랙홀 생성
                 startActivity(
                         new Intent(
                                 this,
@@ -871,52 +1052,97 @@ public class GalaxyActivity extends Activity {
         }
     }
 
-    // ------------------------------------
-    // 화성: 다른 은하계에서 공개한 행성만 조회
-    // ------------------------------------
+    // ====================================
+    // 다른 은하계에서 공개한 행성 조회
+    // ====================================
 
     private void showPlanetBrowser() {
-        loadGalaxyId(myGalaxyId -> FirebaseFirestore.getInstance()
-                .collectionGroup("planets")
-                .whereEqualTo("isPublic", true)
-                .limit(100)
-                .get()
-                .addOnSuccessListener(this, snapshot -> {
-                    ArrayList<String> paths = new ArrayList<>();
-                    for (DocumentSnapshot doc : snapshot.getDocuments()) {
-                        // 같은 planetId가 여러 은하계에 있어도 전체 경로로 구별
-                        com.google.firebase.firestore.DocumentReference parent =
-                                doc.getReference().getParent().getParent();
-                        if (parent == null) continue;
-                        if (myGalaxyId.equals(parent.getId())) continue;
-                        paths.add(doc.getReference().getPath());
-                    }
 
-                    if (paths.isEmpty()) {
-                        Toast.makeText(this,
-                                "다른 은하계에서 공개한 행성이 아직 없어요.",
-                                Toast.LENGTH_SHORT).show();
-                        return;
-                    }
+        loadGalaxyId(myGalaxyId ->
+                FirebaseFirestore.getInstance()
+                        .collectionGroup("planets")
+                        .whereEqualTo("isPublic", true)
+                        .limit(100)
+                        .get()
+                        .addOnSuccessListener(this, snapshot -> {
 
-                    Intent intent = new Intent(this, PlanetDetailActivity.class);
-                    intent.putExtra(PlanetDetailActivity.EXTRA_BROWSE_MODE, true);
-                    intent.putStringArrayListExtra(
-                            PlanetDetailActivity.EXTRA_BROWSE_PATHS, paths);
-                    startActivity(intent);
-                })
-                .addOnFailureListener(this, e -> {
-                    android.util.Log.e("StarRingBrowse", "공개 행성 조회 실패", e);
-                    Toast.makeText(this,
-                            "행성 둘러보기 실패: " + e.getMessage(),
-                            Toast.LENGTH_LONG).show();
-                }));
+                            ArrayList<String> paths =
+                                    new ArrayList<>();
+
+                            for (DocumentSnapshot doc :
+                                    snapshot.getDocuments()) {
+
+                                com.google.firebase.firestore
+                                        .DocumentReference parent =
+                                        doc.getReference()
+                                                .getParent()
+                                                .getParent();
+
+                                if (parent == null) {
+                                    continue;
+                                }
+
+                                if (myGalaxyId.equals(parent.getId())) {
+                                    continue;
+                                }
+
+                                paths.add(
+                                        doc.getReference().getPath()
+                                );
+                            }
+
+                            if (paths.isEmpty()) {
+
+                                Toast.makeText(
+                                        this,
+                                        "다른 은하계에서 공개한 행성이 아직 없어요.",
+                                        Toast.LENGTH_SHORT
+                                ).show();
+
+                                return;
+                            }
+
+                            Intent intent =
+                                    new Intent(
+                                            this,
+                                            PlanetDetailActivity.class
+                                    );
+
+                            intent.putExtra(
+                                    PlanetDetailActivity.EXTRA_BROWSE_MODE,
+                                    true
+                            );
+
+                            intent.putStringArrayListExtra(
+                                    PlanetDetailActivity.EXTRA_BROWSE_PATHS,
+                                    paths
+                            );
+
+                            startActivity(intent);
+                        })
+                        .addOnFailureListener(this, e -> {
+
+                            android.util.Log.e(
+                                    "StarRingBrowse",
+                                    "공개 행성 조회 실패",
+                                    e
+                            );
+
+                            Toast.makeText(
+                                    this,
+                                    "행성 둘러보기 실패: " + e.getMessage(),
+                                    Toast.LENGTH_LONG
+                            ).show();
+                        })
+        );
     }
 
-    // 로그인한 계정의 은하계 ID 조회 (행성 둘러보기용)
-    private void loadGalaxyId(java.util.function.Consumer<String> callback) {
+    private void loadGalaxyId(
+            java.util.function.Consumer<String> callback) {
 
-        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        FirebaseUser user =
+                FirebaseAuth.getInstance()
+                        .getCurrentUser();
 
         if (user == null) {
             return;
@@ -928,19 +1154,30 @@ public class GalaxyActivity extends Activity {
                 .get()
                 .addOnSuccessListener(this, userDoc -> {
 
-                    String galaxyId = userDoc.getString("galaxyId");
+                    String galaxyId =
+                            userDoc.getString("galaxyId");
 
                     if (galaxyId == null) {
-                        Toast.makeText(this, "은하계 정보를 찾을 수 없어요.",
-                                Toast.LENGTH_SHORT).show();
+
+                        Toast.makeText(
+                                this,
+                                "은하계 정보를 찾을 수 없어요.",
+                                Toast.LENGTH_SHORT
+                        ).show();
+
                         return;
                     }
 
                     callback.accept(galaxyId);
                 })
                 .addOnFailureListener(this, e ->
-                        Toast.makeText(this, "정보를 불러오지 못했어요.",
-                                Toast.LENGTH_SHORT).show());
+
+                        Toast.makeText(
+                                this,
+                                "정보를 불러오지 못했어요.",
+                                Toast.LENGTH_SHORT
+                        ).show()
+                );
     }
 
     private void showComingSoon(String name) {
@@ -959,8 +1196,10 @@ public class GalaxyActivity extends Activity {
     private int dp(float value) {
 
         return Math.round(
-                value * getResources()
-                        .getDisplayMetrics().density
+                value
+                        * getResources()
+                        .getDisplayMetrics()
+                        .density
         );
     }
 
@@ -970,28 +1209,24 @@ public class GalaxyActivity extends Activity {
 
     private void updateGalaxy() {
 
-        // 날짜 변경에 맞춰 D-day 갱신
         updateGalaxyNameLabel();
 
         LocalDate today =
                 GalaxyDates.today()
                         .plusDays(TEST_ADD_DAYS);
 
-        // 경과 일수
         int days =
                 GalaxyDates.elapsedDays(
                         startDate,
                         today
                 );
 
-        // 경과 개월
         int months =
                 GalaxyDates.elapsedMonths(
                         startDate,
                         today
                 );
 
-        // 매월 1일 별자리
         int constellationMask =
                 GalaxyDates.constellationMask(
                         startDate,
@@ -1000,10 +1235,10 @@ public class GalaxyActivity extends Activity {
 
         int originalBabyStars = days;
 
-        // 블랙홀이 삼킨 별 개수
         int swallowedStars = 0;
 
-        CourtPost blackhole = getCurrentBlackhole();
+        CourtPost blackhole =
+                getCurrentBlackhole();
 
         if (blackhole != null
                 && blackhole.createdAt > 0L) {
@@ -1022,27 +1257,33 @@ public class GalaxyActivity extends Activity {
                 originalBabyStars - swallowedStars
         );
 
-        // 애기별 / 큰 별
         galaxyView.setStarCounts(
                 remainingBabyStars,
                 months
         );
 
-        // 별자리
         galaxyView.setConstellationMask(
                 constellationMask
         );
 
-        // 초신성 / 백색왜성
         galaxyView.setSpecialBodyCounts(
-                GalaxyDates.yearCount(startDate, today),
-                GalaxyDates.hundredDayCount(startDate, today)
+                GalaxyDates.yearCount(
+                        startDate,
+                        today
+                ),
+                GalaxyDates.hundredDayCount(
+                        startDate,
+                        today
+                )
         );
     }
 
-    // 블랙홀 남은 시간 표시 제거 (생성 후 무기한 진행)
     private void updateBlackholeLabel() {
-        galaxyView.setBlackholeLabel(null, false);
+
+        galaxyView.setBlackholeLabel(
+                null,
+                false
+        );
     }
 
     // ====================================
@@ -1052,6 +1293,10 @@ public class GalaxyActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+
+        // 다른 화면에서 돌아와도
+        // 내비게이션 바가 다시 보이지 않도록 적용
+        hideNavigationBar();
 
         CourtNotice.showPendingIfAny(this);
 
@@ -1065,6 +1310,16 @@ public class GalaxyActivity extends Activity {
         startPlanetsListener();
 
         startBgm();
+    }
+
+    // 화면 포커스가 돌아올 때 내비게이션 바 다시 숨김
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+
+        if (hasFocus) {
+            hideNavigationBar();
+        }
     }
 
     @Override
@@ -1086,10 +1341,16 @@ public class GalaxyActivity extends Activity {
     public void onBackPressed() {
 
         if (menuOpen) {
+
             setMenuOpen(false);
-        } else if (btnSun != null && btnSun.getVisibility() == View.VISIBLE) {
+
+        } else if (btnSun != null
+                && btnSun.getVisibility() == View.VISIBLE) {
+
             retractSun();
+
         } else {
+
             super.onBackPressed();
         }
     }
@@ -1256,6 +1517,7 @@ public class GalaxyActivity extends Activity {
                         .getCurrentUser();
 
         if (user == null) {
+
             Navigator.toLogin(this);
             return;
         }
@@ -1295,7 +1557,6 @@ public class GalaxyActivity extends Activity {
                                         return;
                                     }
 
-                                    // 은하계 이름과 날짜 실시간 감시
                                     startGalaxyInfoWatcher(galaxyId);
                                 }
                         );
@@ -1330,45 +1591,96 @@ public class GalaxyActivity extends Activity {
         super.onDestroy();
     }
 
-    // ===== BGM =====
+    // ====================================
+    // BGM
+    // ====================================
+
     private void startBgm() {
-        if (!BGM_ENABLED) return;
-        AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-        if (am != null && am.getRingerMode() != AudioManager.RINGER_MODE_NORMAL) return;
+
+        if (!BGM_ENABLED) {
+            return;
+        }
+
+        AudioManager am =
+                (AudioManager) getSystemService(
+                        Context.AUDIO_SERVICE
+                );
+
+        if (am != null
+                && am.getRingerMode()
+                != AudioManager.RINGER_MODE_NORMAL) {
+            return;
+        }
+
         try {
+
             if (bgmPlayer == null) {
-                bgmPlayer = MediaPlayer.create(this, R.raw.bgm_galaxy);
-                if (bgmPlayer == null) return;
+
+                bgmPlayer =
+                        MediaPlayer.create(
+                                this,
+                                R.raw.bgm_galaxy
+                        );
+
+                if (bgmPlayer == null) {
+                    return;
+                }
+
                 bgmPlayer.setLooping(true);
             }
+
             updateBgmVolume();
-            if (!bgmPlayer.isPlaying()) bgmPlayer.start();
+
+            if (!bgmPlayer.isPlaying()) {
+                bgmPlayer.start();
+            }
+
         } catch (Exception ignored) {
         }
     }
 
     private void pauseBgm() {
+
         try {
-            if (bgmPlayer != null && bgmPlayer.isPlaying()) bgmPlayer.pause();
+
+            if (bgmPlayer != null
+                    && bgmPlayer.isPlaying()) {
+
+                bgmPlayer.pause();
+            }
+
         } catch (Exception ignored) {
         }
     }
 
     private void releaseBgm() {
+
         if (bgmPlayer != null) {
+
             try {
                 bgmPlayer.release();
             } catch (Exception ignored) {
             }
+
             bgmPlayer = null;
         }
     }
 
     private void updateBgmVolume() {
-        if (bgmPlayer == null) return;
-        float v = menuOpen ? BGM_VOLUME_MENU : BGM_VOLUME;
+
+        if (bgmPlayer == null) {
+            return;
+        }
+
+        float v =
+                menuOpen
+                        ? BGM_VOLUME_MENU
+                        : BGM_VOLUME;
+
         try {
+
             bgmPlayer.setVolume(v, v);
+
         } catch (Exception ignored) {
         }
     }
